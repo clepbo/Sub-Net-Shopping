@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, ChevronDown, LayoutDashboard, LayoutGrid, MapPin, ShoppingCart, User } from "lucide-react";
+import { Bell, LayoutDashboard, MapPin, ShoppingCart, User } from "lucide-react";
 import { cartCount } from "@/lib/cart";
 import { cartOwner } from "@/lib/cart-owner";
 import { db } from "@/lib/db";
@@ -8,6 +8,7 @@ import { listCategories } from "@/lib/catalog";
 import { ROLE_HOME } from "@/lib/session-token";
 import { Wordmark } from "./logo";
 import { SearchBox } from "./search-box";
+import { CategoryNav } from "./category-nav";
 import { ListLink } from "./shopping-list";
 
 const ROLE_LABEL = { CUSTOMER: null, SUPERMARKET: "Merchant", RIDER: "Rider", ADMIN: "Admin" } as const;
@@ -128,22 +129,7 @@ export async function SiteHeader() {
       </div>
 
       {/* Category menu (desktop) */}
-      <nav className="hidden bg-brand-800 lg:block" aria-label="Categories">
-        <ul className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 text-sm">
-          <li>
-            <Link href="/categories" className="flex items-center gap-1.5 py-2.5 pr-3 font-bold whitespace-nowrap text-accent-400">
-              <LayoutGrid className="h-4 w-4" aria-hidden /> All categories <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-            </Link>
-          </li>
-          {categories.slice(0, 8).map((c) => (
-            <li key={c.id}>
-              <Link href={`/categories/${c.slug}`} className="block rounded-lg px-3 py-2.5 whitespace-nowrap text-brand-100 hover:bg-brand-700 hover:text-white">
-                {c.name}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <CategoryNav categories={categories.map((c) => ({ slug: c.slug, name: c.name, children: c.children.map((s) => ({ slug: s.slug })) }))} />
     </header>
   );
 }

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { categoryFilterIds, findCategory } from "@/lib/catalog";
 import { storeOptions } from "@/lib/stores-list";
 import { ProductBrowser, parseBrowse, type BrowseParams } from "@/components/product-browser";
-import { Page } from "@/components/ui";
+import { Page, cx } from "@/components/ui";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<BrowseParams> };
 
@@ -18,6 +18,8 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const category = await findCategory(slug);
   if (!category) notFound();
   const { sort, inStockOnly, page } = parseBrowse(sp);
+  const top = category.parent ?? category;
+  const chips = category.parent ? category.parent.children : category.children;
 
   return (
     <Page>
@@ -37,15 +39,26 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       <h1 className="flex items-center gap-2 text-2xl font-extrabold">
         <span aria-hidden>{category.icon}</span> {category.name}
       </h1>
-      {category.children.length > 0 && (
-        <ul className="flex flex-wrap gap-2">
-          {category.children.map((c) => (
-            <li key={c.id}>
-              <Link href={`/categories/${c.slug}`} className="rounded-full border border-gray-300 bg-white px-3 py-1 text-sm hover:border-brand-500">
-                {c.name}
-              </Link>
-            </li>
-          ))}
+      {chips.length > 0 && (
+        // On a subcategory, its siblings stay visible with the current one highlighted.
+        <ul className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" aria-label="Subcategories">
+          {[{ slug: top.slug, name: `All ${top.name}` }, ...chips].map((c) => {
+            const on = c.slug === category.slug;
+            return (
+              <li key={c.slug} className="shrink-0">
+                <Link
+                  href={`/categories/${c.slug}`}
+                  aria-current={on ? "page" : undefined}
+                  className={cx(
+                    "block rounded-full border px-3 py-1 text-sm whitespace-nowrap",
+                    on ? "border-brand-700 bg-brand-700 font-bold text-white" : "border-gray-300 bg-white hover:border-brand-500",
+                  )}
+                >
+                  {c.name}
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
       <ProductBrowser

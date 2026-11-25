@@ -16,7 +16,13 @@ export const listCategories = cache(async () => {
 export type CategoryTree = Awaited<ReturnType<typeof listCategories>>;
 
 export async function findCategory(slug: string) {
-  return db.category.findUnique({ where: { slug }, include: { children: true, parent: true } });
+  return db.category.findUnique({
+    where: { slug },
+    include: {
+      children: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
+      parent: { include: { children: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] } } },
+    },
+  });
 }
 
 export const SORTS = {
