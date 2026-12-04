@@ -8,9 +8,9 @@ import { Card, LinkButton, Notice, Page, PageTitle, SectionTitle, StatTile } fro
 import { Bike, Store } from "lucide-react";
 import { formatDateTime } from "@/lib/time";
 
-export default async function AdminOverview({ searchParams }: { searchParams: Promise<{ setup?: string }> }) {
+export default async function AdminOverview({ searchParams }: { searchParams: Promise<{ setup?: string; reset?: string }> }) {
   await requireUser("ADMIN");
-  const { setup } = await searchParams;
+  const { setup, reset } = await searchParams;
   const [stats, recent, pendingStores, pendingRiders] = await Promise.all([
     platformStats(),
     db.activityLog.findMany({
@@ -25,6 +25,11 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
   return (
     <Page>
       <PageTitle eyebrow="Admin" title="Platform overview" subtitle="Live figures from the SubNet database." />
+      {reset && (
+        <Notice tone="green" title="Password changed">
+          You&apos;re signed in. Delete SETUP_CODE in Vercel now so the setup page switches off.
+        </Notice>
+      )}
       {setup && (
         <Notice tone="green" title="Your admin account is ready">
           The setup page is now switched off. You can delete SETUP_CODE in Vercel. Add more admins later with the admin command (see README).

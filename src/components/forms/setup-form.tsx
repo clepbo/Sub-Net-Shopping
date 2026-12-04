@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { setupFirstAdmin } from "@/app/actions/setup";
+import { resetAdminPasswordAction, setupFirstAdmin } from "@/app/actions/setup";
 import { Field, FormMessage, SubmitButton } from "../form";
 
 export function SetupForm() {
@@ -20,6 +20,22 @@ export function SetupForm() {
       <Field label="Confirm password" name="confirmPassword" type="password" autoComplete="new-password" state={state} />
       <SubmitButton className="w-full" pendingText="Creating admin…">
         Create admin account
+      </SubmitButton>
+    </form>
+  );
+}
+
+export function AdminResetForm() {
+  const [state, action] = useActionState(resetAdminPasswordAction, {});
+  return (
+    <form action={action} className="space-y-4" noValidate>
+      <FormMessage state={state} />
+      <Field label="Setup code" name="code" type="password" autoComplete="off" hint="The SETUP_CODE value you added in Vercel." state={state} />
+      <Field label="Admin's email" name="email" type="email" autoComplete="username" state={state} />
+      <Field label="New password" name="password" type="password" autoComplete="new-password" hint="At least 12 characters" state={state} />
+      <Field label="Confirm new password" name="confirmPassword" type="password" autoComplete="new-password" state={state} />
+      <SubmitButton className="w-full" pendingText="Saving…">
+        Set new password and sign in
       </SubmitButton>
     </form>
   );

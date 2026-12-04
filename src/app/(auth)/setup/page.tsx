@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { MIN_SETUP_CODE, setupState } from "@/lib/setup";
 import { Notice } from "@/components/ui";
 import { AuthLayout } from "@/components/auth-layout";
-import { SetupForm } from "@/components/forms/setup-form";
+import { AdminResetForm, SetupForm } from "@/components/forms/setup-form";
 
 export const metadata: Metadata = { title: "Set up SubNet", robots: { index: false } };
 
@@ -14,6 +14,17 @@ export default async function SetupPage() {
   await connection();
   const state = await setupState();
   if (state === "closed") notFound();
+  if (state === "reset") {
+    return (
+      <AuthLayout
+        eyebrow="Setup code"
+        title="Reset an admin's password"
+        subtitle="An admin account already exists. Enter its email and choose a new password. Delete SETUP_CODE in Vercel when you're done."
+      >
+        <AdminResetForm />
+      </AuthLayout>
+    );
+  }
   if (state !== "open") {
     return (
       <AuthLayout eyebrow="One-time setup" title="Setup isn't switched on yet" subtitle="No admin exists yet, but this site can't find a valid setup code.">

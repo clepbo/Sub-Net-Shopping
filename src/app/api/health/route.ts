@@ -26,6 +26,8 @@ export async function GET() {
       databaseTarget: isStaging() && process.env.DATABASE_URL_STAGING ? "staging" : "default (DATABASE_URL)",
       database,
       setup,
+      // Sign-in fails without this (sessions can't be created).
+      sessionSecretOk: (process.env.SESSION_SECRET?.length ?? 0) >= 32,
     },
     { headers: { "Cache-Control": "no-store" } },
   );

@@ -12,7 +12,11 @@ This repository implements all five phases of the product requirements document 
 2. Open **`/setup`** on that site, enter the code and the admin's details, and submit. You're signed in as the admin.
 3. The page then switches itself off (it shows "not found" once any admin exists). Delete `SETUP_CODE` in Vercel.
 
-Wrong codes are rate-limited. To add more admins later, or to reset an admin's password, use `npm run admin:create` (below).
+Wrong codes are rate-limited.
+
+**Forgot the admin password?** While `SETUP_CODE` is set and an admin already exists, `/setup` instead offers **Reset an admin's password** (setup code, admin email, new password). Delete `SETUP_CODE` afterwards. You can also add admins or reset passwords with `npm run admin:create` (below).
+
+**Checking a deployment:** `/api/health` shows the live commit, which database it uses, whether setup is open, and whether `SESSION_SECRET` is set (sign-in fails without it). It never shows any values.
 
 ## Sign-up, approval & account security
 

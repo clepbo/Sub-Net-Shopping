@@ -305,3 +305,12 @@ export const firstAdminSetup = z
     confirmPassword: z.string(),
   })
   .superRefine(confirmPasswords);
+
+export const adminPasswordReset = z
+  .object({
+    code: z.string().trim().min(1, "Enter the setup code"),
+    email,
+    password: z.string().min(12, "Admin passwords need at least 12 characters").max(128),
+    confirmPassword: z.string(),
+  })
+  .superRefine(confirmPasswords);

@@ -22,12 +22,29 @@ export async function setupOpen() {
  * Why setup is or isn't available. Once an admin exists it's simply "closed"
  * (the page then 404s); before that, the page explains what's missing.
  */
-export async function setupState(): Promise<"open" | "closed" | "no-code" | "short-code"> {
-  if ((await db.user.count({ where: { role: "ADMIN" } })) > 0) return "closed";
+export async function setupState(): Promise<"open" | "reset" | "closed" | "no-code" | "short-code"> {
   const raw = process.env.SETUP_CODE?.trim();
+  const valid = Boolean(raw && raw.length >= MIN_SETUP_CODE);
+  if ((await db.user.count({ where: { role: "ADMIN" } })) > 0) {
+    // With an admin already there, a set code allows resetting an admin's password instead.
+    return valid ? "reset" : "closed";
+  }
   if (!raw) return "no-code";
-  if (raw.length < MIN_SETUP_CODE) return "short-code";
+  if (!valid) return "short-code";
   return "open";
+}
+
+/** Sets a new password on an existing admin and signs out their other sessions. Null if no such admin. */
+export async function resetAdminPassword(email: string, password: string) {
+  const admin = await db.user.findFirst({ where: { email, role: "ADMIN" } });
+  if (!admin) return null;
+  const updated = await db.user.update({
+    where: { id: admin.id },
+    data: { passwordHash: await hashPassword(password), status: "ACTIVE", sessionVersion: { increment: 1 } },
+  });
+  await db.authAttempt.deleteMany({ where: { kind: "login", identifier: { in: [admin.email, admin.phone] } } });
+  await db.activityLog.create({ data: { actorId: admin.id, action: "admin.password_reset_via_setup", targetType: "user", targetId: admin.id, details: email } });
+  return updated;
 }
 
 export function setupCodeMatches(given: string) {
