@@ -14,7 +14,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { del, put } from "@vercel/blob";
+import { del, get, put } from "@vercel/blob";
 
 export interface StorageDriver {
   put(key: string, data: Buffer, contentType: string): Promise<{ url: string }>;
@@ -38,17 +38,49 @@ const localDriver: StorageDriver = {
   },
 };
 
+/** Path prefix for images in a private Blob store, served through /uploads/b/... */
+export const PRIVATE_BLOB_PREFIX = "b/";
+
+/**
+ * Blob stores are public or private. BLOB_ACCESS can say which; otherwise a
+ * public upload is tried first and a private store is detected from its refusal.
+ */
+let blobAccess: "public" | "private" | null =
+  process.env.BLOB_ACCESS === "private" ? "private" : process.env.BLOB_ACCESS === "public" ? "public" : null;
+
 const blobDriver: StorageDriver = {
   async put(key, data, contentType) {
     // Keys already contain a random UUID, so no extra suffix is needed.
-    const blob = await put(key, data, { access: "public", contentType, addRandomSuffix: false });
-    return { url: blob.url };
+    if (blobAccess !== "private") {
+      try {
+        const blob = await put(key, data, { access: "public", contentType, addRandomSuffix: false });
+        blobAccess = "public";
+        return { url: blob.url };
+      } catch (err) {
+        if (!(err instanceof Error && /private/i.test(err.message))) throw err;
+        blobAccess = "private";
+      }
+    }
+    // Private store: the app serves the file, as the Blob URL needs a token to read.
+    await put(key, data, { access: "private", contentType, addRandomSuffix: false });
+    return { url: `/uploads/${PRIVATE_BLOB_PREFIX}${key}` };
   },
   async delete(url) {
+    if (url.startsWith(`/uploads/${PRIVATE_BLOB_PREFIX}`)) {
+      await del(url.slice(`/uploads/${PRIVATE_BLOB_PREFIX}`.length)).catch(() => {});
+      return;
+    }
     if (!/^https:\/\/[^/]+\.blob\.vercel-storage\.com\//.test(url)) return;
     await del(url).catch(() => {});
   },
 };
+
+/** Reads an image from a private Blob store (for /uploads/b/...). */
+export async function readPrivateBlob(key: string) {
+  const r = await get(key, { access: "private" });
+  if (!r || r.statusCode !== 200) return null;
+  return { stream: r.stream, contentType: r.blob.contentType ?? "application/octet-stream" };
+}
 
 const databaseDriver: StorageDriver = {
   async put(key, data, contentType) {
@@ -65,7 +97,8 @@ const databaseDriver: StorageDriver = {
 
 /** The storage in use: Blob if connected; on Vercel without it, the database; otherwise local files. */
 export function storageDriverName() {
-  return process.env.STORAGE_DRIVER ?? (process.env.BLOB_READ_WRITE_TOKEN ? "blob" : process.env.VERCEL ? "database" : "local");
+  const blobConnected = Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
+  return process.env.STORAGE_DRIVER ?? (blobConnected ? "blob" : process.env.VERCEL ? "database" : "local");
 }
 
 function driver(): StorageDriver {
