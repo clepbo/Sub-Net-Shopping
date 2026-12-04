@@ -6,6 +6,7 @@ import { db } from "./db";
 export const LIMITS = {
   login: { perIdentifier: 5, perIp: 30, windowMinutes: 15 },
   reset: { perIdentifier: 3, perIp: 10, windowMinutes: 60 },
+  setup: { perIdentifier: 5, perIp: 10, windowMinutes: 60 },
 } as const;
 
 export type AttemptKind = keyof typeof LIMITS;

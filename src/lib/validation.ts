@@ -293,3 +293,15 @@ export const bankDetails = z.object({
   bankAccountNumber: z.string().trim().regex(/^\d{10}$/, "Account numbers have 10 digits"),
   bankAccountName: optionalText(100),
 });
+
+export const firstAdminSetup = z
+  .object({
+    code: z.string().trim().min(1, "Enter the setup code"),
+    firstName: name("First name"),
+    lastName: name("Last name"),
+    phone: nigerianPhone,
+    email,
+    password: z.string().min(12, "Admin passwords need at least 12 characters").max(128),
+    confirmPassword: z.string(),
+  })
+  .superRefine(confirmPasswords);

@@ -6,6 +6,14 @@ It works on phones and desktop browsers: phones get a compact header and a botto
 
 This repository implements all five phases of the product requirements document (PRD §24–28): **core foundation**, **products & inventory**, **cart & orders**, **payments & pickup**, and **delivery & riders**.
 
+## Creating the first admin (one-time setup page)
+
+1. In Vercel → Settings → Environment Variables, add **`SETUP_CODE`** with a long random value (at least 16 characters), for the environment you're setting up (Preview for staging, Production for the live site). Redeploy.
+2. Open **`/setup`** on that site, enter the code and the admin's details, and submit. You're signed in as the admin.
+3. The page then switches itself off (it shows "not found" once any admin exists). Delete `SETUP_CODE` in Vercel.
+
+Wrong codes are rate-limited. To add more admins later, or to reset an admin's password, use `npm run admin:create` (below).
+
 ## Sign-up, approval & account security
 
 - **Create account** asks first whether you're a shopper, a supermarket or a rider. Supermarket and rider sign-up are split into three short steps; supermarkets can add a logo and (optionally) pin the store on a map.
