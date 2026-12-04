@@ -15,8 +15,19 @@ function configuredCode() {
 
 /** Whether /setup should be shown at all. */
 export async function setupOpen() {
-  if (!configuredCode()) return false;
-  return (await db.user.count({ where: { role: "ADMIN" } })) === 0;
+  return (await setupState()) === "open";
+}
+
+/**
+ * Why setup is or isn't available. Once an admin exists it's simply "closed"
+ * (the page then 404s); before that, the page explains what's missing.
+ */
+export async function setupState(): Promise<"open" | "closed" | "no-code" | "short-code"> {
+  if ((await db.user.count({ where: { role: "ADMIN" } })) > 0) return "closed";
+  const raw = process.env.SETUP_CODE?.trim();
+  if (!raw) return "no-code";
+  if (raw.length < MIN_SETUP_CODE) return "short-code";
+  return "open";
 }
 
 export function setupCodeMatches(given: string) {
