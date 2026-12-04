@@ -1,3 +1,4 @@
+import { RiderPhoto } from "@/components/rider-photo";
 import { DELIVERY_FAILURE_LABEL } from "@/lib/order-rules";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -102,9 +103,18 @@ export default async function MerchantOrderPage({ params }: { params: Promise<{ 
                       ["Deliver to", `${order.deliveryAddress}${order.deliveryLandmark ? ` (${order.deliveryLandmark})` : ""}`],
                       [
                         "Rider",
-                        order.delivery && order.delivery.status !== "CANCELLED"
-                          ? `${order.delivery.rider.user.firstName} ${order.delivery.rider.user.lastName} · ${order.delivery.rider.plateNumber} · ${formatNigerianPhone(order.delivery.rider.user.phone)}`
-                          : "Not assigned yet",
+                        order.delivery && order.delivery.status !== "CANCELLED" ? (
+                          <span key="r" className="flex items-center gap-2">
+                            <RiderPhoto url={order.delivery.rider.photoUrl} name={order.delivery.rider.user.firstName} size="sm" />
+                            <span>
+                              {order.delivery.rider.user.firstName} {order.delivery.rider.user.lastName} · {order.delivery.rider.plateNumber} ·{" "}
+                              {formatNigerianPhone(order.delivery.rider.user.phone)}
+                              <span className="block text-xs text-gray-500">Check it&apos;s the person in the photo before handing over.</span>
+                            </span>
+                          </span>
+                        ) : (
+                          "Not assigned yet"
+                        ),
                       ],
                     ] as [string, React.ReactNode][])
                   : []),

@@ -37,6 +37,13 @@ export default async function StorePage({ params, searchParams }: Props) {
 
   return (
     <Page>
+      {store.storefrontUrl && (
+        <div className="relative -mx-4 overflow-hidden sm:mx-0 sm:rounded-2xl">
+          {/* eslint-disable-next-line @next/next/no-img-element -- uploaded at runtime */}
+          <img src={store.storefrontUrl} alt={`${store.name} store front`} className="h-44 w-full object-cover sm:h-64" />
+          <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white">Store front</span>
+        </div>
+      )}
       <div className="flex items-start gap-4">
         <StoreLogo name={store.name} url={store.logoUrl} size="lg" />
         <div className="min-w-0 space-y-1">

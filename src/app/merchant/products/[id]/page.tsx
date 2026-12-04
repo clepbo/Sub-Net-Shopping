@@ -8,6 +8,9 @@ import { getStoreListing, MAX_PRODUCT_IMAGES } from "@/lib/merchant-products";
 import { koboToNairaInput, listingStatusOf } from "@/lib/inventory";
 import { categoryOptions } from "@/lib/category-options";
 import { formatDateTime } from "@/lib/time";
+import { db } from "@/lib/db";
+import { STOCK_REASON_LABEL } from "@/lib/stock";
+import { StockAdjustForm } from "@/components/forms/stock-forms";
 import { DeleteListingButton, EditListingForm, ProductDetailsForm, ProductImagesManager } from "@/components/forms/product-forms";
 import { Card, DefinitionList, Notice, Page, PageTitle, SectionTitle } from "@/components/ui";
 
@@ -29,6 +32,7 @@ export default async function EditProductPage({
   const { product } = listing;
   const editable = store.status !== "SUSPENDED";
   const ownsProduct = product.createdBySupermarketId === store.id;
+  const movements = await db.stockMovement.findMany({ where: { inventoryId: listing.id }, orderBy: { createdAt: "desc" }, take: 15 });
 
   return (
     <Page>
@@ -81,6 +85,35 @@ export default async function EditProductPage({
               Last updated {formatDateTime(listing.updatedAt)} · {SOURCE_LABEL[listing.source]}
             </p>
           </Card>
+          {editable && (
+            <Card className="space-y-4">
+              <SectionTitle>Stock</SectionTitle>
+              <StockAdjustForm inventoryId={listing.id} quantity={listing.stockQuantity} />
+              {movements.length > 0 && (
+                <div className="border-t border-gray-100 pt-3">
+                  <h3 className="mb-2 text-xs font-bold tracking-wider text-gray-600 uppercase">History</h3>
+                  <ul className="space-y-1 text-sm">
+                    {movements.map((m) => (
+                      <li key={m.id} className="flex justify-between gap-3">
+                        <span className="min-w-0 truncate">
+                          {STOCK_REASON_LABEL[m.reason]}
+                          {m.note && <span className="text-gray-500"> · {m.note}</span>}
+                          <span className="block text-[11px] text-gray-500">{formatDateTime(m.createdAt)}</span>
+                        </span>
+                        <span className="shrink-0 text-right tabular-nums">
+                          <span className={m.change < 0 ? "font-bold text-amber-700" : "font-bold text-brand-700"}>
+                            {m.change > 0 ? "+" : ""}
+                            {m.change}
+                          </span>
+                          <span className="block text-[11px] text-gray-500">→ {m.quantityAfter}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </Card>
+          )}
           <Card>
             <SectionTitle>
               Photos ({product.images.length}/{MAX_PRODUCT_IMAGES})

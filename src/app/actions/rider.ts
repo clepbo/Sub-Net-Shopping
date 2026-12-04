@@ -8,6 +8,7 @@ import type { DeliveryFailure } from "@/lib/order-rules";
 import { OrderError } from "@/lib/orders";
 import { redirect } from "next/navigation";
 import { logActivity } from "@/lib/activity";
+import { deleteStoredFile, storeImage } from "@/lib/storage";
 import { ensureVirtualAccount } from "@/lib/rider-wallet";
 import { formValues, type ActionState } from "@/lib/action-state";
 import { fieldErrors, vehicleDetails } from "@/lib/validation";
@@ -111,4 +112,25 @@ export async function getVirtualAccountAction(): Promise<ActionState> {
   }
   revalidatePath("/rider", "layout");
   return { ok: "Your account number is ready" };
+}
+
+/** Uploads or replaces the rider's face or vehicle photo. */
+export async function uploadRiderPhoto(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { user, rider } = await requireRider();
+  const field = formData.get("field") === "vehiclePhoto" ? "vehiclePhoto" : "photo";
+  const file = formData.get(field);
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a photo to upload" };
+  let url: string;
+  try {
+    url = (await storeImage(file, "riders")).url;
+  } catch (err) {
+    console.error("rider photo upload failed", err);
+    return { error: err instanceof Error && !/ENOENT|EROFS|EACCES/.test(err.message) ? err.message : "We couldn't save that photo. Please try again." };
+  }
+  const column = field === "photo" ? "photoUrl" : "vehiclePhotoUrl";
+  await db.rider.update({ where: { id: rider.id }, data: { [column]: url } });
+  if (rider[column]) await deleteStoredFile(rider[column]!).catch(() => {});
+  await logActivity({ actorId: user.id, action: `rider.${field}_updated`, targetType: "rider", targetId: rider.id });
+  revalidatePath("/rider", "layout");
+  return { ok: field === "photo" ? "Photo updated" : "Vehicle photo updated" };
 }

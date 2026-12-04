@@ -8,11 +8,18 @@ import { requireEditableStore } from "@/lib/supermarkets";
 import { logActivity } from "@/lib/activity";
 import { deleteStoredFile, storeImage } from "@/lib/storage";
 import { deriveAvailability, upsertListing } from "@/lib/inventory";
+import { adjustStock, StockError } from "@/lib/stock";
 import { planImport } from "@/lib/csv-import";
 import { MAX_PRODUCT_IMAGES } from "@/lib/merchant-products";
 import { formValues, type ActionState } from "@/lib/action-state";
 import { fieldErrors, listingFields, productDetails, quickListingUpdate } from "@/lib/validation";
 import { Prisma } from "@/generated/prisma/client";
+
+/** Records a typed-in stock number as a stock count in the listing's history. */
+async function logStockEdit(inventoryId: string, before: number | null, after: number | null, userId: string) {
+  if (after === null || after === before) return;
+  await db.stockMovement.create({ data: { inventoryId, change: after - (before ?? 0), quantityAfter: after, reason: "COUNT", userId } });
+}
 
 function refresh(inventoryId?: string) {
   revalidatePath("/merchant", "layout");
@@ -178,6 +185,7 @@ export async function updateListing(_prev: ActionState, formData: FormData): Pro
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return { fieldErrors: { sku: "You already use this SKU for another product" }, values };
     throw err;
   }
+  await logStockEdit(id, listing.stockQuantity, l.stockQuantity, user.id);
   await logActivity({ actorId: user.id, action: "product.listing_updated", targetType: "inventory", targetId: id, details: l.sku });
   refresh(id);
   return { ok: "Price and stock saved", values };
@@ -185,7 +193,7 @@ export async function updateListing(_prev: ActionState, formData: FormData): Pro
 
 /** Inline price/stock update from the products table. */
 export async function quickUpdateListing(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { store, blocked } = await requireEditableStore({ managerOnly: false });
+  const { user, store, blocked } = await requireEditableStore({ managerOnly: false });
   if (blocked) return { error: blocked };
   const id = String(formData.get("inventoryId") ?? "");
   const listing = await db.inventory.findFirst({ where: { id, supermarketId: store.id } });
@@ -202,6 +210,7 @@ export async function quickUpdateListing(_prev: ActionState, formData: FormData)
       source: "MANUAL",
     },
   });
+  await logStockEdit(listing.id, listing.stockQuantity, parsed.data.stockQuantity, user.id);
   refresh();
   return { ok: "Saved" };
 }
@@ -326,4 +335,67 @@ export async function importProductsCsv(_prev: ImportResult, formData: FormData)
   await logActivity({ actorId: user.id, action: "product.csv_imported", targetType: "supermarket", targetId: store.id, details: `${created} new, ${updated} updated` });
   refresh();
   return { ok: `Imported ${created + updated} products (${created} new, ${updated} updated)`, created, updated, rowErrors: plan.errors.slice(0, 50) };
+}
+
+const STOCK_REASONS = ["RESTOCK", "SOLD_IN_STORE", "DAMAGED", "COUNT", "OTHER"] as const;
+
+/** A quick stock change from the products list or a product page. */
+export async function adjustStockAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { user, store, blocked } = await requireEditableStore({ managerOnly: false });
+  if (blocked) return { error: blocked };
+  const id = String(formData.get("inventoryId") ?? "");
+  const listing = await db.inventory.findFirst({ where: { id, supermarketId: store.id }, select: { id: true } });
+  if (!listing) return { error: "Listing not found" };
+  const mode = formData.get("mode") === "remove" ? "remove" : formData.get("mode") === "set" ? "set" : "add";
+  const quantity = Number.parseInt(String(formData.get("quantity") ?? ""), 10);
+  const reasonRaw = String(formData.get("reason") ?? "");
+  const reason = (STOCK_REASONS as readonly string[]).includes(reasonRaw)
+    ? (reasonRaw as (typeof STOCK_REASONS)[number])
+    : mode === "add"
+      ? "RESTOCK"
+      : mode === "remove"
+        ? "SOLD_IN_STORE"
+        : "COUNT";
+  let after: number;
+  try {
+    after = await db.$transaction((tx) =>
+      adjustStock(tx, { inventoryId: id, mode, quantity, reason, userId: user.id, note: String(formData.get("note") ?? "").trim().slice(0, 200) }),
+    );
+  } catch (err) {
+    if (err instanceof StockError) return { error: err.message };
+    throw err;
+  }
+  refresh(id);
+  return { ok: `${after} in stock` };
+}
+
+/** Saves a stock count: every listing whose counted number was entered. */
+export async function stockCountAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { user, store, blocked } = await requireEditableStore({ managerOnly: false });
+  if (blocked) return { error: blocked };
+  const entries: [string, number][] = [];
+  for (const [key, value] of formData.entries()) {
+    const m = /^count_(.+)$/.exec(key);
+    if (!m || typeof value !== "string" || value.trim() === "") continue;
+    const n = Number(value);
+    if (!Number.isInteger(n) || n < 0) return { error: `“${value}” isn't a whole number` };
+    entries.push([m[1], n]);
+  }
+  if (entries.length === 0) return { error: "Enter at least one counted quantity" };
+  const mine = await db.inventory.findMany({ where: { supermarketId: store.id, id: { in: entries.map(([id]) => id) } }, select: { id: true } });
+  const allowed = new Set(mine.map((m) => m.id));
+  let changed = 0;
+  await db.$transaction(
+    async (tx) => {
+      for (const [inventoryId, quantity] of entries) {
+        if (!allowed.has(inventoryId)) continue;
+        await adjustStock(tx, { inventoryId, mode: "set", quantity, reason: "COUNT", userId: user.id });
+        changed++;
+      }
+    },
+    { timeout: 60_000 },
+  );
+  await logActivity({ actorId: user.id, action: "product.stock_counted", targetType: "supermarket", targetId: store.id, details: `${changed} items` });
+  refresh();
+  return { ok: `Stock count saved for ${changed} product${changed === 1 ? "" : "s"}` };
 }

@@ -142,23 +142,35 @@ export async function setServicePause(_prev: ActionState, formData: FormData): P
   return { ok: until ? `${label} paused` : `${label} resumed` };
 }
 
-export async function uploadLogo(_prev: ActionState, formData: FormData): Promise<ActionState> {
+/** Uploads or replaces the store's logo or store-front photo. */
+async function replaceStoreImage(formData: FormData, field: "logo" | "storefront"): Promise<ActionState> {
   const { user, store, blocked } = await requireEditableStore();
   if (blocked) return { error: blocked };
-  const file = formData.get("logo");
-  if (!(file instanceof File) || file.size === 0) return { error: "Choose an image to upload" };
+  const file = formData.get(field);
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a photo to upload" };
 
   let stored;
   try {
     stored = await storeImage(file, `supermarkets/${store.id}`);
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Upload failed" };
+    console.error(`${field} upload failed`, err);
+    return { error: err instanceof Error && !/ENOENT|EROFS|EACCES/.test(err.message) ? err.message : "We couldn't save that photo. Please try again." };
   }
-  await db.supermarket.update({ where: { id: store.id }, data: { logoUrl: stored.url } });
-  if (store.logoUrl) await deleteStoredFile(store.logoUrl);
-  await logActivity({ actorId: user.id, action: "supermarket.logo_updated", targetType: "supermarket", targetId: store.id });
+  const column = field === "logo" ? "logoUrl" : "storefrontUrl";
+  await db.supermarket.update({ where: { id: store.id }, data: { [column]: stored.url } });
+  const old = store[column];
+  if (old) await deleteStoredFile(old).catch(() => {});
+  await logActivity({ actorId: user.id, action: `supermarket.${field}_updated`, targetType: "supermarket", targetId: store.id });
   refresh();
-  return { ok: "Logo updated" };
+  return { ok: field === "logo" ? "Logo updated" : "Store-front photo updated" };
+}
+
+export async function uploadLogo(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return replaceStoreImage(formData, "logo");
+}
+
+export async function uploadStorefront(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  return replaceStoreImage(formData, "storefront");
 }
 
 export async function updatePosIntegration(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -215,4 +227,14 @@ export async function savePosFeedAction(_prev: ActionState, formData: FormData):
     refresh();
     return { error: `Saved, but the first sync failed: ${err instanceof Error ? err.message : err}`, values };
   }
+}
+
+export async function setInventoryModeAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { user, store, blocked } = await requireEditableStore();
+  if (blocked) return { error: blocked };
+  const mode = formData.get("inventoryMode") === "POS" ? "POS" : "MANUAL";
+  await db.supermarket.update({ where: { id: store.id }, data: { inventoryMode: mode } });
+  await logActivity({ actorId: user.id, action: "supermarket.inventory_mode", targetType: "supermarket", targetId: store.id, details: mode });
+  refresh();
+  return { ok: mode === "MANUAL" ? "You'll keep stock on SubNet" : "You'll sync stock from your POS" };
 }

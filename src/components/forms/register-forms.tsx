@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
-import { ImageUp, MapPin } from "lucide-react";
+import { useActionState, useState } from "react";
+import { MapPin } from "lucide-react";
+import { ImageInput } from "../image-input";
 import { FormSteps } from "../form-steps";
 import { LocationPicker } from "../map/location-picker";
 import { registerCustomer, registerRider, registerSupermarket } from "@/app/actions/auth";
 import type { ActionState } from "@/lib/action-state";
-import { Field, FormMessage, Select, SubmitButton, TextArea } from "../form";
+import { Field, FormMessage, Select, SubmitButton, TextArea, useKeepValuesSubmit } from "../form";
 
 function PasswordFields({ state }: { state: ActionState }) {
   return (
@@ -44,10 +45,12 @@ export function CustomerRegisterForm({ next }: { next?: string }) {
 
 export function SupermarketRegisterForm() {
   const [state, action] = useActionState(registerSupermarket, {});
+  const submit = useKeepValuesSubmit(action);
   return (
-    <form action={action} className="space-y-4" noValidate>
+    <form onSubmit={submit.onSubmit} className="space-y-4" noValidate>
       <FormMessage state={state} />
       <FormSteps
+        pending={submit.pending}
         state={state}
         submitLabel="Submit for approval"
         pendingText="Submitting…"
@@ -65,11 +68,42 @@ export function SupermarketRegisterForm() {
             ),
           },
           {
-            title: "Branding",
-            fields: ["logo", "registrationNumber", "description"],
+            title: "Photos & details",
+            fields: ["storefront", "logo", "inventoryMode", "registrationNumber", "description"],
             content: (
               <>
-                <LogoInput error={state.fieldErrors?.logo} />
+                <ImageInput
+                  name="storefront"
+                  label="Photo of your store front"
+                  camera
+                  shape="wide"
+                  hint="Recommended. Helps customers and riders find you, and builds trust."
+                  error={state.fieldErrors?.storefront}
+                />
+                <ImageInput name="logo" label="Logo" hint="A square image works best. You can add it later." error={state.fieldErrors?.logo} />
+                <fieldset className="space-y-2">
+                  <legend className="mb-1 text-sm font-semibold text-gray-800">How do you keep track of stock?</legend>
+                  {(
+                    [
+                      ["MANUAL", "By hand / no POS", "No problem: add products on SubNet and update stock with + and − buttons."],
+                      ["POS", "With a POS system", "Import a spreadsheet from your POS or connect it later."],
+                    ] as const
+                  ).map(([value, title, body]) => (
+                    <label key={value} className="flex cursor-pointer gap-3 rounded-xl border border-gray-200 p-3 has-checked:border-brand-600 has-checked:bg-brand-50">
+                      <input
+                        type="radio"
+                        name="inventoryMode"
+                        value={value}
+                        defaultChecked={(state.values?.inventoryMode ?? "MANUAL") === value}
+                        className="mt-1 h-4 w-4 accent-brand-700"
+                      />
+                      <span>
+                        <span className="block text-sm font-bold">{title}</span>
+                        <span className="text-xs text-gray-600">{body}</span>
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
                 <Field label="CAC registration number" name="registrationNumber" hint="Optional, speeds up verification" state={state} />
                 <TextArea label="About the supermarket" name="description" hint="Optional" state={state} />
               </>
@@ -127,41 +161,6 @@ function OptionalMapPin({ state }: { state: ActionState }) {
   return <LocationFields state={state} label="Your store on the map (optional)" />;
 }
 
-/** Optional logo with a preview. */
-export function LogoInput({ error }: { error?: string }) {
-  const [preview, setPreview] = useState<string | null>(null);
-  useEffect(() => () => {
-    if (preview) URL.revokeObjectURL(preview);
-  }, [preview]);
-  return (
-    <div>
-      <span className="mb-1 block text-sm font-semibold text-gray-800">Logo (optional)</span>
-      <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-gray-300 p-3 hover:border-brand-600">
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gray-100 text-gray-400">
-          {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen file */}
-          {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : <ImageUp className="h-6 w-6" aria-hidden />}
-        </span>
-        <span className="text-sm">
-          <span className="font-bold text-brand-700">{preview ? "Change logo" : "Upload your logo"}</span>
-          <span className="block text-xs text-gray-500">JPG, PNG or WebP, up to 2 MB. You can add it later.</span>
-        </span>
-        <input
-          type="file"
-          name="logo"
-          accept="image/jpeg,image/png,image/webp"
-          className="sr-only"
-          aria-invalid={error ? true : undefined}
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            setPreview(f ? URL.createObjectURL(f) : null);
-          }}
-        />
-      </label>
-      {error && <p className="mt-1 text-xs font-medium text-red-600">{error}</p>}
-    </div>
-  );
-}
-
 /** The store's map location: tap the map or use the phone's GPS while at the store. */
 export function LocationFields({
   state,
@@ -210,17 +209,19 @@ export function VehicleFields({ state, defaults }: { state: ActionState; default
 
 export function RiderRegisterForm() {
   const [state, action] = useActionState(registerRider, {});
+  const submit = useKeepValuesSubmit(action);
   return (
-    <form action={action} className="space-y-4" noValidate>
+    <form onSubmit={submit.onSubmit} className="space-y-4" noValidate>
       <FormMessage state={state} />
       <FormSteps
+        pending={submit.pending}
         state={state}
         submitLabel="Submit for approval"
         pendingText="Submitting…"
         steps={[
           {
             title: "About you",
-            fields: ["firstName", "lastName", "phone", "email"],
+            fields: ["photo", "firstName", "lastName", "phone", "email"],
             content: (
               <>
                 <div className="grid grid-cols-2 gap-3">
@@ -229,13 +230,34 @@ export function RiderRegisterForm() {
                 </div>
                 <PhoneField state={state} />
                 <Field label="Email" name="email" type="email" autoComplete="email" required state={state} />
+                <ImageInput
+                  name="photo"
+                  label="A clear photo of your face"
+                  camera
+                  shape="round"
+                  required
+                  hint="Stores and customers see it when you collect and deliver, so they know it's you."
+                  error={state.fieldErrors?.photo}
+                />
               </>
             ),
           },
           {
             title: "Your vehicle",
-            fields: ["vehicleType", "plateNumber", "vehicleMake", "vehicleColor", "driversLicense"],
-            content: <VehicleFields state={state} />,
+            fields: ["vehicleType", "plateNumber", "vehicleMake", "vehicleColor", "driversLicense", "vehiclePhoto"],
+            content: (
+              <>
+                <VehicleFields state={state} />
+                <ImageInput
+                  name="vehiclePhoto"
+                  label="Photo of your vehicle"
+                  camera
+                  shape="wide"
+                  hint="With the plate number visible. Helps us approve you faster."
+                  error={state.fieldErrors?.vehiclePhoto}
+                />
+              </>
+            ),
           },
           {
             title: "Your login",

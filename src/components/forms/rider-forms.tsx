@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
-import { setOnline, updateVehicle } from "@/app/actions/rider";
-import { FormMessage, SubmitButton } from "../form";
+import { setOnline, updateVehicle, uploadRiderPhoto } from "@/app/actions/rider";
+import { FormMessage, SubmitButton, useKeepValuesSubmit } from "../form";
+import { ImageInput } from "../image-input";
 import { VehicleFields } from "./register-forms";
 import { cx } from "../ui";
 
@@ -45,6 +46,29 @@ export function VehicleForm({ vehicle, disabled }: { vehicle: Record<string, str
         <VehicleFields state={state} defaults={vehicle} />
         <SubmitButton>Save vehicle</SubmitButton>
       </fieldset>
+      <FormMessage state={state} />
+    </form>
+  );
+}
+
+export function RiderPhotoForm({ field, current }: { field: "photo" | "vehiclePhoto"; current: string | null }) {
+  const [state, action] = useActionState(uploadRiderPhoto, {});
+  const submit = useKeepValuesSubmit(action);
+  return (
+    <form onSubmit={submit.onSubmit} className="space-y-3">
+      <input type="hidden" name="field" value={field} />
+      <ImageInput
+        name={field}
+        label={field === "photo" ? "Your photo" : "Vehicle photo"}
+        camera
+        shape={field === "photo" ? "round" : "wide"}
+        required
+        current={current}
+        hint={field === "photo" ? "A clear photo of your face. Stores check it before handing over orders." : "With the plate number visible."}
+      />
+      <SubmitButton variant="secondary" size="sm" pending={submit.pending} pendingText="Uploading…">
+        {current ? "Replace photo" : "Upload photo"}
+      </SubmitButton>
       <FormMessage state={state} />
     </form>
   );

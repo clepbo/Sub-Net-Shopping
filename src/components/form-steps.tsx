@@ -22,11 +22,13 @@ export function FormSteps({
   state,
   submitLabel,
   pendingText,
+  pending,
 }: {
   steps: FormStep[];
   state: ActionState;
   submitLabel: string;
   pendingText: string;
+  pending?: boolean;
 }) {
   const [current, setCurrent] = useState(0);
   const panels = useRef<(HTMLDivElement | null)[]>([]);
@@ -105,7 +107,7 @@ export function FormSteps({
           </button>
         )}
         {last ? (
-          <SubmitButton className="flex-1" pendingText={pendingText}>
+          <SubmitButton className="flex-1" pendingText={pendingText} pending={pending}>
             {submitLabel}
           </SubmitButton>
         ) : (

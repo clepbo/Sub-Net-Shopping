@@ -1,3 +1,4 @@
+import { RiderPhoto } from "@/components/rider-photo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -117,7 +118,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           )}
           {riderJob ? (
             <div className="flex items-center justify-between gap-3 text-sm">
-              <div>
+              <RiderPhoto url={riderJob.rider.photoUrl} name={riderJob.rider.user.firstName} />
+              <div className="min-w-0 flex-1">
                 <p className="font-bold">{riderJob.rider.user.firstName} is your rider</p>
                 <p className="text-gray-600">
                   {VEHICLE_NAME[riderJob.rider.vehicleType]} · {riderJob.rider.plateNumber}

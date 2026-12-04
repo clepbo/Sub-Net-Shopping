@@ -1,6 +1,7 @@
 "use client";
-
 /* eslint-disable @next/next/no-img-element -- product images come from runtime uploads */
+
+import { ImageInput } from "../image-input";
 import { useActionState } from "react";
 import { Trash2 } from "lucide-react";
 import {
@@ -96,22 +97,7 @@ function DetailsFields({ state, categories, defaults }: { state: ActionState; ca
 }
 
 function ImagesInput() {
-  return (
-    <div>
-      <label htmlFor="images" className="mb-1 block text-sm font-semibold text-gray-800">
-        Images
-      </label>
-      <input
-        id="images"
-        type="file"
-        name="images"
-        multiple
-        accept="image/jpeg,image/png,image/webp"
-        className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-800"
-      />
-      <p className="mt-1 text-xs text-gray-500">JPG, PNG or WebP, up to 2 MB each. A plain white background works best.</p>
-    </div>
-  );
+  return <ImageInput name="images" label="Photos" multiple hint="Up to 6 photos. Big phone photos are shrunk automatically. A plain background works best." />;
 }
 
 /** New listing: either for an existing catalogue product, or a brand-new product. */

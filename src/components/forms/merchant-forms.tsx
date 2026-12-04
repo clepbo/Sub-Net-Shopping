@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
-import { updatePosIntegration, updateSchedule, updateStoreProfile, uploadLogo } from "@/app/actions/merchant";
+import { ImageInput } from "../image-input";
+import { useActionState, useState } from "react";
+import { updatePosIntegration, updateSchedule, updateStoreProfile, uploadLogo, uploadStorefront } from "@/app/actions/merchant";
 import { formatNigerianPhone } from "@/lib/phone";
-import { DAY_NAMES } from "@/lib/time";
+import { DAY_NAMES, formatClock } from "@/lib/time";
 import type { ActionState } from "@/lib/action-state";
-import { Field, FormMessage, Select, SubmitButton, TextArea } from "../form";
+import { Field, FormMessage, Select, SubmitButton, TextArea, useKeepValuesSubmit } from "../form";
 import { LocationFields } from "./register-forms";
 import { cx } from "../ui";
 
@@ -45,19 +46,36 @@ export function StoreProfileForm({ store, disabled }: { store: Profile; disabled
   );
 }
 
+export function StorefrontForm({ disabled, current }: { disabled: boolean; current: string | null }) {
+  const [state, action] = useActionState(uploadStorefront, {});
+  const submit = useKeepValuesSubmit(action);
+  return (
+    <form onSubmit={submit.onSubmit} className="space-y-3">
+      <fieldset disabled={disabled} className="space-y-3">
+        <ImageInput
+          name="storefront"
+          label="Store-front photo"
+          camera
+          shape="wide"
+          required
+          current={current}
+          hint="Taken from the street, with your sign visible. Shown on your store page."
+        />
+        <SubmitButton variant="secondary" size="sm" pending={submit.pending} pendingText="Uploading…">
+          {current ? "Replace photo" : "Upload photo"}
+        </SubmitButton>
+      </fieldset>
+      <FormMessage state={state} />
+    </form>
+  );
+}
+
 export function LogoForm({ disabled }: { disabled: boolean }) {
   const [state, action] = useActionState(uploadLogo, {});
   return (
     <form action={action} className="space-y-3">
       <fieldset disabled={disabled} className="space-y-3">
-        <input
-          type="file"
-          name="logo"
-          accept="image/jpeg,image/png,image/webp"
-          aria-label="Logo image"
-          className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-800"
-        />
-        <p className="text-xs text-gray-500">JPG, PNG or WebP, up to 2 MB. A square image works best.</p>
+        <ImageInput name="logo" label="Logo" required hint="A square image works best." />
         <SubmitButton variant="secondary" size="sm" pendingText="Uploading…">
           Upload logo
         </SubmitButton>
@@ -137,111 +155,188 @@ function TimeInput({ name, label, defaultValue, state }: { name: string; label: 
   );
 }
 
-function Toggle({ name, label, defaultChecked }: { name: string; label: string; defaultChecked: boolean }) {
+
+function Switch({ name, checked, onChange, label }: { name: string; checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <label className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="h-5 w-5 rounded accent-brand-700" />
-      {label}
+    <label className="inline-flex cursor-pointer items-center gap-2">
+      <input type="checkbox" name={name} checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
+      <span
+        aria-hidden
+        className="relative h-6 w-11 shrink-0 rounded-full bg-gray-300 transition peer-checked:bg-brand-700 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-600/40 after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5"
+      />
+      <span className="text-sm font-bold text-gray-900">{label}</span>
     </label>
   );
 }
 
+const hhmm = (v: string | null | undefined) => (v ? formatClock(v) : null);
+
+/** Opening hours, plus when pickup and delivery run, in plain sections. */
 export function ScheduleForm({ schedule, disabled, setup = false }: { schedule: Schedule; disabled: boolean; setup?: boolean }) {
   const [state, action] = useActionState(updateSchedule, {});
-  const v = state.values;
-  // After a submit, the echoed values are the source of truth (unchecked boxes are absent).
-  const checked = (name: string, fallback: boolean) => (v ? v[name] === "on" : fallback);
+  const submit = useKeepValuesSubmit(action);
   const err = (name: string) => state.fieldErrors?.[name];
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const initial = Object.fromEntries(
+    order.map((d) => {
+      const h = schedule.hours.find((x) => x.dayOfWeek === d);
+      return [d, { open: h?.isOpen ?? false, opens: h?.opensAt ?? "08:00", closes: h?.closesAt ?? "21:00" }];
+    }),
+  ) as Record<number, { open: boolean; opens: string; closes: string }>;
+  const [days, setDays] = useState(initial);
+  const [pickup, setPickup] = useState(schedule.pickupEnabled);
+  const [delivery, setDelivery] = useState(schedule.deliveryEnabled);
+  const [deliveryFrom, setDeliveryFrom] = useState(schedule.deliveryStart ?? "");
+  const [deliveryTo, setDeliveryTo] = useState(schedule.deliveryEnd ?? "");
+  const [lastDelivery, setLastDelivery] = useState(schedule.lastDeliveryOrderTime ?? "");
+
+  const setDay = (d: number, patch: Partial<(typeof days)[number]>) => setDays((all) => ({ ...all, [d]: { ...all[d], ...patch } }));
+  const copyToAll = (d: number) =>
+    setDays((all) => Object.fromEntries(order.map((x) => [x, all[x].open ? { ...all[x], opens: all[d].opens, closes: all[d].closes } : all[x]])) as typeof all);
+  const firstOpen = order.find((d) => days[d].open);
+
+  const deliverySummary = !delivery
+    ? "Delivery is off. Customers can only pick up."
+    : `Delivery runs ${deliveryFrom && deliveryTo ? `${hhmm(deliveryFrom)} – ${hhmm(deliveryTo)}` : "whenever the store is open"} on open days${
+        lastDelivery ? `, last delivery order ${hhmm(lastDelivery)}` : ""
+      }.`;
 
   return (
-    <form action={action} className="space-y-5" noValidate>
-      <fieldset disabled={disabled} className="space-y-5">
-        <section>
-          <h2 className="mb-2 text-xs font-bold tracking-wider text-gray-600 uppercase">Store hours</h2>
+    <form onSubmit={submit.onSubmit} className="space-y-6" noValidate>
+      <fieldset disabled={disabled} className="space-y-6">
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-base font-extrabold text-gray-900">1. When is your store open?</h2>
+            <p className="text-xs text-gray-500">Switch a day off if you&apos;re closed. All times are Benin City time.</p>
+          </div>
           <ul className="space-y-2">
-            {[1, 2, 3, 4, 5, 6, 0].map((d) => {
-              const h = schedule.hours.find((x) => x.dayOfWeek === d);
+            {order.map((d) => {
+              const day = days[d];
               return (
-                <li key={d} className={cx("rounded-xl border p-2", err(`day${d}`) ? "border-red-400 bg-red-50" : "border-gray-200")}>
-                  <div className="flex items-center gap-1.5">
-                    <label className="flex w-14 shrink-0 items-center gap-1.5 text-sm font-semibold">
-                      <input
-                        type="checkbox"
-                        name={`day${d}.isOpen`}
-                        defaultChecked={checked(`day${d}.isOpen`, h?.isOpen ?? false)}
-                        className="h-5 w-5 accent-brand-700"
-                      />
-                      {DAY_NAMES[d].slice(0, 3)}
-                    </label>
-                    <input
-                      type="time"
-                      name={`day${d}.opensAt`}
-                      aria-label={`${DAY_NAMES[d]} opening time`}
-                      defaultValue={v?.[`day${d}.opensAt`] ?? h?.opensAt ?? ""}
-                      className="w-0 min-w-0 flex-1 rounded-lg border border-gray-300 px-1 py-1.5 text-sm"
-                    />
-                    <span className="text-gray-400">–</span>
-                    <input
-                      type="time"
-                      name={`day${d}.closesAt`}
-                      aria-label={`${DAY_NAMES[d]} closing time`}
-                      defaultValue={v?.[`day${d}.closesAt`] ?? h?.closesAt ?? ""}
-                      className="w-0 min-w-0 flex-1 rounded-lg border border-gray-300 px-1 py-1.5 text-sm"
-                    />
+                <li key={d} className={cx("rounded-xl border p-2.5", err(`day${d}`) ? "border-red-400 bg-red-50" : day.open ? "border-gray-200" : "border-gray-100 bg-gray-50")}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="w-32 shrink-0">
+                      <Switch name={`day${d}.isOpen`} checked={day.open} onChange={(open) => setDay(d, { open })} label={DAY_NAMES[d]} />
+                    </div>
+                    {day.open ? (
+                      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                        <input
+                          type="time"
+                          name={`day${d}.opensAt`}
+                          aria-label={`${DAY_NAMES[d]} opening time`}
+                          value={day.opens}
+                          onChange={(e) => setDay(d, { opens: e.target.value })}
+                          className="w-0 min-w-0 flex-1 rounded-lg border border-gray-300 px-2 py-1.5 text-sm"
+                        />
+                        <span className="text-xs text-gray-500">to</span>
+                        <input
+                          type="time"
+                          name={`day${d}.closesAt`}
+                          aria-label={`${DAY_NAMES[d]} closing time`}
+                          value={day.closes}
+                          onChange={(e) => setDay(d, { closes: e.target.value })}
+                          className="w-0 min-w-0 flex-1 rounded-lg border border-gray-300 px-2 py-1.5 text-sm"
+                        />
+                      </div>
+                    ) : (
+                      <span className="text-sm text-gray-500">Closed all day</span>
+                    )}
+                    {d === firstOpen && (
+                      <button type="button" onClick={() => copyToAll(d)} className="text-xs font-bold whitespace-nowrap text-brand-700 underline">
+                        Use for all open days
+                      </button>
+                    )}
                   </div>
                   {err(`day${d}`) && <p className="mt-1 text-xs font-medium text-red-600">{err(`day${d}`)}</p>}
                 </li>
               );
             })}
           </ul>
-          <div className="mt-3 max-w-48">
-            <TimeInput name="lastOrderTime" label="Last order time (daily)" defaultValue={schedule.lastOrderTime} state={state} />
+          <div className="max-w-56">
+            <TimeInput name="lastOrderTime" label="Stop taking orders at (optional)" defaultValue={schedule.lastOrderTime} state={state} />
           </div>
         </section>
 
-        <section className="space-y-3 border-t border-gray-100 pt-4">
-          <Toggle name="pickupEnabled" label="Offer Reserve & Pick Up" defaultChecked={checked("pickupEnabled", schedule.pickupEnabled)} />
-          <div className="grid grid-cols-2 gap-3">
-            <TimeInput name="pickupStart" label="Pickup from" defaultValue={schedule.pickupStart} state={state} />
-            <TimeInput name="pickupEnd" label="Pickup until" defaultValue={schedule.pickupEnd} state={state} />
+        <section className="space-y-3 rounded-2xl border border-gray-200 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-extrabold text-gray-900">2. Pickup from your store</h2>
+            <Switch name="pickupEnabled" checked={pickup} onChange={setPickup} label={pickup ? "On" : "Off"} />
           </div>
-          {err("pickupStart") ? (
-            <p className="text-xs font-medium text-red-600">{err("pickupStart")}</p>
+          {pickup ? (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <TimeInput name="pickupStart" label="Pickup from" defaultValue={schedule.pickupStart} state={state} />
+                <TimeInput name="pickupEnd" label="Pickup until" defaultValue={schedule.pickupEnd} state={state} />
+              </div>
+              {err("pickupStart") ? (
+                <p className="text-xs font-medium text-red-600">{err("pickupStart")}</p>
+              ) : (
+                <p className="text-xs text-gray-500">Leave blank to allow pickup whenever the store is open.</p>
+              )}
+              <label className="block max-w-64 text-xs font-semibold text-gray-700">
+                Time needed to prepare an order
+                <select
+                  name="pickupPrepMinutes"
+                  defaultValue={String(schedule.pickupPrepMinutes)}
+                  className="mt-1 block w-full rounded-xl border border-gray-300 bg-white px-2 py-2 text-sm"
+                >
+                  {[15, 30, 45, 60, 90, 120, 180].map((m) => (
+                    <option key={m} value={m}>
+                      {m < 60 ? `${m} minutes` : `${m / 60} hour${m === 60 ? "" : "s"}`}
+                    </option>
+                  ))}
+                </select>
+                <span className="mt-1 block font-normal text-gray-500">The earliest pickup time customers can choose is this far ahead.</span>
+              </label>
+            </>
           ) : (
-            <p className="text-xs text-gray-500">Customers choose a pickup time in this window. Leave blank to allow any time the store is open.</p>
+            <>
+              <input type="hidden" name="pickupStart" value={schedule.pickupStart ?? ""} />
+              <input type="hidden" name="pickupEnd" value={schedule.pickupEnd ?? ""} />
+              <input type="hidden" name="pickupPrepMinutes" value={schedule.pickupPrepMinutes} />
+              <p className="text-sm text-gray-500">Pickup is off. Customers can&apos;t reserve and collect.</p>
+            </>
           )}
-          <label className="block max-w-64 text-xs font-semibold text-gray-700">
-            Time needed to prepare an order
-            <select
-              name="pickupPrepMinutes"
-              key={v?.pickupPrepMinutes ?? schedule.pickupPrepMinutes}
-              defaultValue={String(v?.pickupPrepMinutes ?? schedule.pickupPrepMinutes)}
-              className="mt-1 block w-full rounded-xl border border-gray-300 bg-white px-2 py-2 text-sm"
-            >
-              {[15, 30, 45, 60, 90, 120, 180].map((m) => (
-                <option key={m} value={m}>
-                  {m < 60 ? `${m} minutes` : `${m / 60} hour${m === 60 ? "" : "s"}`}
-                </option>
-              ))}
-            </select>
-            <span className="mt-1 block font-normal text-gray-500">The earliest pickup time customers can choose is this far ahead.</span>
-          </label>
         </section>
 
-        <section className="space-y-3 border-t border-gray-100 pt-4">
-          <Toggle name="deliveryEnabled" label="Offer delivery" defaultChecked={checked("deliveryEnabled", schedule.deliveryEnabled)} />
-          <div className="grid grid-cols-2 gap-3">
-            <TimeInput name="deliveryStart" label="Delivery from" defaultValue={schedule.deliveryStart} state={state} />
-            <TimeInput name="deliveryEnd" label="Delivery until" defaultValue={schedule.deliveryEnd} state={state} />
+        <section className={cx("space-y-3 rounded-2xl border p-4", delivery ? "border-brand-200 bg-brand-50/40" : "border-gray-200")}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-extrabold text-gray-900">3. Delivery to customers</h2>
+            <Switch name="deliveryEnabled" checked={delivery} onChange={setDelivery} label={delivery ? "On" : "Off"} />
           </div>
-          {err("deliveryStart") && <p className="text-xs font-medium text-red-600">{err("deliveryStart")}</p>}
-          <div className="max-w-48">
-            <TimeInput name="lastDeliveryOrderTime" label="Last delivery order" defaultValue={schedule.lastDeliveryOrderTime} state={state} />
-          </div>
+          {delivery && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block text-xs font-semibold text-gray-700">
+                  Delivery opens
+                  <input type="time" name="deliveryStart" value={deliveryFrom} onChange={(e) => setDeliveryFrom(e.target.value)} className="mt-1 block w-full rounded-xl border border-gray-300 bg-white px-2 py-2 text-sm" />
+                </label>
+                <label className="block text-xs font-semibold text-gray-700">
+                  Delivery closes
+                  <input type="time" name="deliveryEnd" value={deliveryTo} onChange={(e) => setDeliveryTo(e.target.value)} className="mt-1 block w-full rounded-xl border border-gray-300 bg-white px-2 py-2 text-sm" />
+                </label>
+              </div>
+              {err("deliveryStart") && <p className="text-xs font-medium text-red-600">{err("deliveryStart")}</p>}
+              <label className="block max-w-56 text-xs font-semibold text-gray-700">
+                Last delivery order (optional)
+                <input type="time" name="lastDeliveryOrderTime" value={lastDelivery} onChange={(e) => setLastDelivery(e.target.value)} className="mt-1 block w-full rounded-xl border border-gray-300 bg-white px-2 py-2 text-sm" />
+              </label>
+            </>
+          )}
+          {!delivery && (
+            <>
+              <input type="hidden" name="deliveryStart" value={deliveryFrom} />
+              <input type="hidden" name="deliveryEnd" value={deliveryTo} />
+              <input type="hidden" name="lastDeliveryOrderTime" value={lastDelivery} />
+            </>
+          )}
+          <p className={cx("text-sm", delivery ? "font-semibold text-brand-900" : "text-gray-500")}>{deliverySummary}</p>
         </section>
 
         {setup && <input type="hidden" name="finishSetup" value="1" />}
-        <SubmitButton className="w-full">{setup ? "Save hours and open my dashboard" : "Save hours"}</SubmitButton>
+        <SubmitButton className="w-full" pending={submit.pending}>
+          {setup ? "Save hours and open my dashboard" : "Save hours"}
+        </SubmitButton>
       </fieldset>
       <FormMessage state={state} />
     </form>

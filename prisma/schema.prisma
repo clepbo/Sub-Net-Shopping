@@ -82,6 +82,10 @@ model Supermarket {
   status            ApprovalStatus @default(PENDING)
   statusReason      String?
   /// Set when the merchant finishes the after-approval setup (opening hours).
+  /// How the store keeps stock: on SubNet by hand, or synced from a POS.
+  inventoryMode     InventoryMode  @default(MANUAL)
+  /// Photo of the shop front, so customers and riders can find it.
+  storefrontUrl     String?
   /// Bank account for payouts.
   bankCode          String?
   bankName          String?
@@ -211,6 +215,9 @@ model Rider {
   vehicleMake          String?
   vehicleColor         String?
   driversLicense       String?
+  /// Clear photo of the rider\'s face, shown to stores and customers on handover.
+  photoUrl             String?
+  vehiclePhotoUrl      String?
   isOnline             Boolean        @default(false)
   lastOnlineAt         DateTime?
   createdAt            DateTime       @default(now())
@@ -337,8 +344,9 @@ model Inventory {
   lastSyncedAt   DateTime?
   updatedAt      DateTime        @updatedAt
 
-  cartItems  CartItem[]
-  orderItems OrderItem[]
+  cartItems      CartItem[]
+  orderItems     OrderItem[]
+  stockMovements StockMovement[]
 
   @@unique([supermarketId, sku])
   @@unique([supermarketId, productId])
@@ -812,4 +820,47 @@ model RiderWalletEntry {
   createdAt   DateTime        @default(now())
 
   @@index([riderId, createdAt])
+}
+
+/// Uploaded images kept in the database, used when no file storage (Vercel
+/// Blob) is configured, e.g. a fresh Vercel project. Served at /uploads/<key>.
+model StoredFile {
+  key         String   @id
+  contentType String
+  data        Bytes
+  createdAt   DateTime @default(now())
+}
+
+enum InventoryMode {
+  /// Stock is counted and updated on SubNet (no POS needed).
+  MANUAL
+  /// Stock comes from the store's POS (import, feed or API).
+  POS
+}
+
+enum StockReason {
+  RESTOCK
+  SOLD_IN_STORE
+  DAMAGED
+  /// A stock count set the quantity directly.
+  COUNT
+  ONLINE_ORDER
+  ORDER_RETURNED
+  OTHER
+}
+
+/// Every change to a listing's stock, so stores without a POS still have a stock record.
+model StockMovement {
+  id            String      @id @default(cuid())
+  inventoryId   String
+  inventory     Inventory   @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  /// Signed change in units.
+  change        Int
+  quantityAfter Int
+  reason        StockReason
+  note          String?
+  userId        String?
+  createdAt     DateTime    @default(now())
+
+  @@index([inventoryId, createdAt])
 }

@@ -55,6 +55,18 @@ function safeNext(value: FormDataEntryValue | null) {
   return next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : null;
 }
 
+/** Stores an uploaded photo if one was chosen. */
+async function optionalImage(formData: FormData, field: string, folder: string): Promise<{ url: string | null } | { error: string }> {
+  const file = formData.get(field);
+  if (!(file instanceof File) || file.size === 0) return { url: null };
+  try {
+    return { url: (await storeImage(file, folder)).url };
+  } catch (err) {
+    console.error(`upload of ${field} failed`, err);
+    return { error: err instanceof Error && !/ENOENT|EROFS|EACCES/.test(err.message) ? err.message : "We couldn't save that photo. Please try again." };
+  }
+}
+
 function isUniqueViolation(err: unknown) {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 }
@@ -112,6 +124,7 @@ export async function registerSupermarket(_prev: ActionState, formData: FormData
   const values = formValues(formData);
   const raw = Object.fromEntries(formData) as Record<string, FormDataEntryValue>;
   delete raw.logo;
+  delete raw.storefront;
   if (raw.latitude === "") delete raw.latitude;
   if (raw.longitude === "") delete raw.longitude;
   const parsed = supermarketRegistration.safeParse(raw);
@@ -122,16 +135,16 @@ export async function registerSupermarket(_prev: ActionState, formData: FormData
   if (taken?.$pending) return { error: taken.$pending, values };
   if (taken) return { fieldErrors: taken, values };
 
-  // Optional logo: stored before the account so a bad file is reported up front.
-  const logo = formData.get("logo");
-  let logoUrl: string | null = null;
-  if (logo instanceof File && logo.size > 0) {
-    try {
-      logoUrl = (await storeImage(logo, "supermarkets/new")).url;
-    } catch (err) {
-      return { fieldErrors: { logo: err instanceof Error ? err.message : "Upload failed" }, values };
-    }
+  // Optional photos: stored before the account so a bad file is reported up front.
+  const logo = await optionalImage(formData, "logo", "supermarkets/new");
+  if ("error" in logo) return { fieldErrors: { logo: logo.error }, values };
+  const storefront = await optionalImage(formData, "storefront", "supermarkets/new");
+  if ("error" in storefront) {
+    if (logo.url) await deleteStoredFile(logo.url).catch(() => {});
+    return { fieldErrors: { storefront: storefront.error }, values };
   }
+  const logoUrl = logo.url;
+  const storefrontUrl = storefront.url;
 
   let user;
   try {
@@ -160,6 +173,8 @@ export async function registerSupermarket(_prev: ActionState, formData: FormData
           registrationNumber: d.registrationNumber,
           description: d.description,
           logoUrl,
+          storefrontUrl,
+          inventoryMode: formData.get("inventoryMode") === "POS" ? "POS" : "MANUAL",
           lastOrderTime: "20:30",
           hours: { create: DEFAULT_HOURS },
           staff: { create: { userId: u.id, role: "MANAGER" } },
@@ -168,7 +183,7 @@ export async function registerSupermarket(_prev: ActionState, formData: FormData
       return u;
     });
   } catch (err) {
-    if (logoUrl) await deleteStoredFile(logoUrl).catch(() => {});
+    for (const url of [logoUrl, storefrontUrl]) if (url) await deleteStoredFile(url).catch(() => {});
     if (isUniqueViolation(err)) return { error: "That email or phone number is already registered", values };
     throw err;
   }
@@ -194,6 +209,15 @@ export async function registerRider(_prev: ActionState, formData: FormData): Pro
   if (taken?.$pending) return { error: taken.$pending, values };
   if (taken) return { fieldErrors: taken, values };
 
+  const photo = await optionalImage(formData, "photo", "riders");
+  if ("error" in photo) return { fieldErrors: { photo: photo.error }, values };
+  if (!photo.url) return { fieldErrors: { photo: "Add a clear photo of your face" }, values };
+  const vehiclePhoto = await optionalImage(formData, "vehiclePhoto", "riders");
+  if ("error" in vehiclePhoto) {
+    await deleteStoredFile(photo.url).catch(() => {});
+    return { fieldErrors: { vehiclePhoto: vehiclePhoto.error }, values };
+  }
+
   let user;
   try {
     user = await db.user.create({
@@ -211,11 +235,14 @@ export async function registerRider(_prev: ActionState, formData: FormData): Pro
             vehicleMake: d.vehicleMake,
             vehicleColor: d.vehicleColor,
             driversLicense: d.driversLicense,
+            photoUrl: photo.url,
+            vehiclePhotoUrl: vehiclePhoto.url,
           },
         },
       },
     });
   } catch (err) {
+    for (const url of [photo.url, vehiclePhoto.url]) if (url) await deleteStoredFile(url).catch(() => {});
     if (isUniqueViolation(err)) return { error: "That email or phone number is already registered", values };
     throw err;
   }

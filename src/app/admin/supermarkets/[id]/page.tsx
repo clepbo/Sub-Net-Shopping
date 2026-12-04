@@ -29,6 +29,12 @@ export default async function AdminSupermarketDetail({ params }: { params: Promi
         </div>
       </div>
 
+      {store.storefrontUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- uploaded at runtime
+        <img src={store.storefrontUrl} alt={`${store.name} store front`} className="h-48 w-full rounded-2xl object-cover sm:h-64" />
+      ) : (
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">No store-front photo uploaded yet.</p>
+      )}
       {store.statusReason && (
         <Notice tone="red" title="Reason on record">
           {store.statusReason}

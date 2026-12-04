@@ -2,13 +2,14 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
-import { ImageOff, Package, Plus, Upload } from "lucide-react";
+import { ClipboardList, ImageOff, Package, Plus, Upload } from "lucide-react";
 import { requireMerchantStore } from "@/lib/supermarkets";
 import { inventoryCounts, listStoreInventory, MERCHANT_PAGE_SIZE } from "@/lib/merchant-products";
 import { AVAILABILITY_LABEL, koboToNairaInput } from "@/lib/inventory";
 import { formatNaira } from "@/lib/money";
 import type { Availability } from "@/generated/prisma/enums";
 import { QuickEdit } from "@/components/forms/product-forms";
+import { StockStepper } from "@/components/forms/stock-forms";
 import { Pagination } from "@/components/pagination";
 import { Badge, EmptyState, LinkButton, Notice, Page, PageTitle, StatTile, type Tone } from "@/components/ui";
 
@@ -33,16 +34,26 @@ export default async function MerchantProducts({ searchParams }: { searchParams:
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
   const [{ items, total }, counts] = await Promise.all([listStoreInventory(store.id, { q, availability: status, page }), inventoryCounts(store.id)]);
   const editable = store.status !== "SUSPENDED";
+  const manual = store.inventoryMode === "MANUAL";
 
   return (
     <Page>
       <PageTitle
         eyebrow="Merchant"
         title="Products"
-        subtitle="What customers see in your store: prices, stock and photos."
+        subtitle={
+          manual
+            ? "Your stock, kept on SubNet. Tap − when you sell one in the store and + when new stock arrives; customers always see what's on your shelf."
+            : "What customers see in your store: prices, stock and photos."
+        }
         action={
           editable && (
             <div className="flex gap-2">
+              {manual && counts.total > 0 && (
+                <LinkButton href="/merchant/products/stock" variant="secondary" size="sm">
+                  <ClipboardList className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Stock count</span>
+                </LinkButton>
+              )}
               <LinkButton href="/merchant/products/import" variant="secondary" size="sm">
                 <Upload className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Import CSV</span>
               </LinkButton>
@@ -64,7 +75,11 @@ export default async function MerchantProducts({ searchParams }: { searchParams:
 
       {counts.total === 0 ? (
         <EmptyState icon={<Package className="h-8 w-8" />} title="No products yet">
-          <p>Add products one at a time, or import them all at once from a spreadsheet exported from your POS.</p>
+          <p>
+            {manual
+              ? "Add your products here: name, price, how many you have, and a photo. No POS needed; you'll update stock with the + and − buttons."
+              : "Add products one at a time, or import them all at once from a spreadsheet exported from your POS."}
+          </p>
           {editable && (
             <div className="mt-4 flex justify-center gap-2">
               <LinkButton href="/merchant/products/new" size="sm">
@@ -136,6 +151,7 @@ export default async function MerchantProducts({ searchParams }: { searchParams:
                         </div>
                       </div>
                     </Link>
+                    {editable && manual && <StockStepper inventoryId={item.id} quantity={item.stockQuantity} name={item.product.name} />}
                     {editable && (
                       <QuickEdit
                         inventoryId={item.id}

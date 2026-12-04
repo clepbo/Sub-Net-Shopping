@@ -1,10 +1,26 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
-import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useTransition, type ComponentProps, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { buttonClass, cx, type ButtonVariant } from "./ui";
 import type { ActionState } from "@/lib/action-state";
+
+/**
+ * Submits a form through an action without React's automatic reset, so file
+ * inputs keep their chosen photos if the server sends back an error.
+ */
+export function useKeepValuesSubmit(action: (formData: FormData) => void) {
+  const [isPending, startTransition] = useTransition();
+  return {
+    pending: isPending,
+    onSubmit(e: React.FormEvent<HTMLFormElement>) {
+      e.preventDefault();
+      const data = new FormData(e.currentTarget);
+      startTransition(() => action(data));
+    },
+  };
+}
 
 export function SubmitButton({
   children,
@@ -12,9 +28,12 @@ export function SubmitButton({
   variant = "primary",
   size = "md",
   className,
+  pending: pendingOverride,
   ...props
-}: ComponentProps<"button"> & { pendingText?: string; variant?: ButtonVariant; size?: "md" | "sm" }) {
-  const { pending } = useFormStatus();
+}: ComponentProps<"button"> & { pendingText?: string; variant?: ButtonVariant; size?: "md" | "sm"; pending?: boolean }) {
+  const status = useFormStatus();
+  // Forms submitted with onSubmit (to keep chosen files after an error) pass pending in.
+  const pending = pendingOverride ?? status.pending;
   return (
     <button {...props} type="submit" disabled={pending || props.disabled} className={cx(buttonClass(variant, size), className)}>
       {pending ? (

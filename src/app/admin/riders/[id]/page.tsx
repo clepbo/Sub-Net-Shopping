@@ -8,6 +8,7 @@ import { formatDateTime } from "@/lib/time";
 import { ApprovalBadge } from "@/components/approval";
 import { DecisionForm } from "@/components/forms/admin-forms";
 import { Card, DefinitionList, Notice, Page, SectionTitle } from "@/components/ui";
+import { RiderPhoto } from "@/components/rider-photo";
 import { RecordRemittanceForm } from "@/components/forms/wallet-forms";
 import { formatNaira } from "@/lib/money";
 
@@ -23,12 +24,19 @@ export default async function AdminRiderDetail({ params }: { params: Promise<{ i
 
   return (
     <Page>
-      <div className="space-y-1">
-        <h1 className="text-xl font-extrabold">
-          {rider.user.firstName} {rider.user.lastName}
-        </h1>
-        <ApprovalBadge status={rider.status} />
+      <div className="flex items-center gap-4">
+        <RiderPhoto url={rider.photoUrl} name={rider.user.firstName} size="lg" />
+        <div className="space-y-1">
+          <h1 className="text-xl font-extrabold">
+            {rider.user.firstName} {rider.user.lastName}
+          </h1>
+          <ApprovalBadge status={rider.status} />
+        </div>
       </div>
+      {rider.vehiclePhotoUrl && (
+        // eslint-disable-next-line @next/next/no-img-element -- uploaded at runtime
+        <img src={rider.vehiclePhotoUrl} alt="Vehicle" className="h-48 w-full rounded-2xl object-cover sm:w-96" />
+      )}
       {rider.statusReason && (
         <Notice tone="red" title="Reason on record">
           {rider.statusReason}

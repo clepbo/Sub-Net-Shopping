@@ -4,8 +4,11 @@ import "server-only";
 //
 // - "blob": Vercel Blob. Chosen automatically when BLOB_READ_WRITE_TOKEN is
 //   set, which is how it runs on Vercel (the filesystem there is read-only).
-// - "local": writes to UPLOAD_DIR (default ./uploads); files are served by
-//   app/uploads/[...key]/route.ts. For development and single-server hosting.
+// - "database": keeps the image in Postgres (StoredFile). The automatic
+//   choice on Vercel when Blob isn't connected, so uploads work out of the box.
+// - "local": writes to UPLOAD_DIR (default ./uploads). For development and
+//   single-server hosting.
+// "database" and "local" files are served by app/uploads/[...key]/route.ts.
 //
 // Override the choice with STORAGE_DRIVER.
 import { randomUUID } from "node:crypto";
@@ -47,9 +50,28 @@ const blobDriver: StorageDriver = {
   },
 };
 
+const databaseDriver: StorageDriver = {
+  async put(key, data, contentType) {
+    const { db } = await import("./db");
+    await db.storedFile.create({ data: { key, contentType, data: new Uint8Array(data) } });
+    return { url: `/uploads/${key}` };
+  },
+  async delete(url) {
+    if (!url.startsWith("/uploads/")) return;
+    const { db } = await import("./db");
+    await db.storedFile.deleteMany({ where: { key: url.slice("/uploads/".length) } });
+  },
+};
+
+/** The storage in use: Blob if connected; on Vercel without it, the database; otherwise local files. */
+export function storageDriverName() {
+  return process.env.STORAGE_DRIVER ?? (process.env.BLOB_READ_WRITE_TOKEN ? "blob" : process.env.VERCEL ? "database" : "local");
+}
+
 function driver(): StorageDriver {
-  const name = process.env.STORAGE_DRIVER ?? (process.env.BLOB_READ_WRITE_TOKEN ? "blob" : "local");
+  const name = storageDriverName();
   if (name === "blob") return blobDriver;
+  if (name === "database") return databaseDriver;
   if (name === "local") return localDriver;
   throw new Error(`Unknown STORAGE_DRIVER "${name}"`);
 }
@@ -59,13 +81,14 @@ export const IMAGE_TYPES: Record<string, string> = {
   "image/png": "png",
   "image/webp": "webp",
 };
+/** Phones shrink photos before upload (components/image-input.tsx), so this is rarely reached. */
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
 /** Validates and stores an uploaded image. Throws with a user-facing message. */
 export async function storeImage(file: File, folder: string): Promise<{ url: string; key: string }> {
   const ext = IMAGE_TYPES[file.type];
-  if (!ext) throw new Error("Upload a JPG, PNG or WebP image");
-  if (file.size > MAX_IMAGE_BYTES) throw new Error("Images must be 2 MB or smaller");
+  if (!ext) throw new Error("Upload a JPG, PNG or WebP photo");
+  if (file.size > MAX_IMAGE_BYTES) throw new Error("That photo is too large (over 2 MB). Try a smaller one");
   const data = Buffer.from(await file.arrayBuffer());
   if (!matchesSignature(data, ext)) throw new Error("That file doesn't look like a valid image");
   const key = `${folder}/${randomUUID()}.${ext}`;
