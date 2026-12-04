@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createSession } from "@/lib/session";
+import { SESSION_NOT_CONFIGURED, sessionConfigured } from "@/lib/session-token";
 import { formValues, type ActionState } from "@/lib/action-state";
 import { adminPasswordReset, fieldErrors, firstAdminSetup } from "@/lib/validation";
 import { createFirstAdmin, resetAdminPassword, setupCodeMatches, setupState, SetupClosedError } from "@/lib/setup";
@@ -11,6 +12,7 @@ import { db } from "@/lib/db";
 export async function setupFirstAdmin(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const values = formValues(formData);
   delete values.code;
+  if (!sessionConfigured()) return { error: SESSION_NOT_CONFIGURED, values };
   if ((await setupState()) !== "open") return { error: "Setup is closed. Sign in instead." };
   const ip = await clientIp();
   const wait = await lockedFor("setup", "setup", ip);
@@ -42,6 +44,7 @@ export async function setupFirstAdmin(_prev: ActionState, formData: FormData): P
 export async function resetAdminPasswordAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const values = formValues(formData);
   delete values.code;
+  if (!sessionConfigured()) return { error: SESSION_NOT_CONFIGURED, values };
   if ((await setupState()) !== "reset") return { error: "This isn't available. Sign in instead." };
   const ip = await clientIp();
   const wait = await lockedFor("setup", "setup", ip);

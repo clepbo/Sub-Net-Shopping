@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { db } from "@/lib/db";
 import { isStaging } from "@/lib/database-url";
 import { setupState } from "@/lib/setup";
+import { sessionConfigured } from "@/lib/session-token";
 
 /**
  * Public status for checking a deployment: which commit is live, which
@@ -27,7 +28,7 @@ export async function GET() {
       database,
       setup,
       // Sign-in fails without this (sessions can't be created).
-      sessionSecretOk: (process.env.SESSION_SECRET?.length ?? 0) >= 32,
+      sessionSecretOk: sessionConfigured(),
     },
     { headers: { "Cache-Control": "no-store" } },
   );

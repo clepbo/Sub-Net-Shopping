@@ -14,6 +14,14 @@ export type SessionPayload = {
   ver: number;
 };
 
+/** False when SESSION_SECRET is missing or too short, so nobody can be signed in. */
+export function sessionConfigured() {
+  return (process.env.SESSION_SECRET?.length ?? 0) >= 32;
+}
+
+export const SESSION_NOT_CONFIGURED =
+  "Sign-in isn't set up on this site yet: SESSION_SECRET is missing or shorter than 32 characters. If you run this site, add it in Vercel (Settings → Environment Variables) for this environment and redeploy.";
+
 function secretKey() {
   const secret = process.env.SESSION_SECRET;
   if (!secret || secret.length < 32) {

@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { createSession, destroySession } from "@/lib/session";
 import { mergeGuestCart } from "@/lib/cart-owner";
-import { ROLE_HOME } from "@/lib/session-token";
+import { ROLE_HOME, SESSION_NOT_CONFIGURED, sessionConfigured } from "@/lib/session-token";
 import { normalizeNigerianPhone } from "@/lib/phone";
 import { logActivity, notify } from "@/lib/activity";
 import { formValues, type ActionState } from "@/lib/action-state";
@@ -77,6 +77,7 @@ async function notifyAdmins(title: string, body: string) {
 }
 
 export async function registerCustomer(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  if (!sessionConfigured()) return { error: SESSION_NOT_CONFIGURED };
   const values = formValues(formData);
   const parsed = customerRegistration.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
@@ -121,6 +122,7 @@ const DEFAULT_HOURS = Array.from({ length: 7 }, (_, dayOfWeek) => ({
 }));
 
 export async function registerSupermarket(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  if (!sessionConfigured()) return { error: SESSION_NOT_CONFIGURED };
   const values = formValues(formData);
   const raw = Object.fromEntries(formData) as Record<string, FormDataEntryValue>;
   delete raw.logo;
@@ -200,6 +202,7 @@ export async function registerSupermarket(_prev: ActionState, formData: FormData
 }
 
 export async function registerRider(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  if (!sessionConfigured()) return { error: SESSION_NOT_CONFIGURED };
   const values = formValues(formData);
   const parsed = riderRegistration.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
@@ -272,6 +275,7 @@ function identityKey(identifier: string) {
 }
 
 export async function login(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  if (!sessionConfigured()) return { error: SESSION_NOT_CONFIGURED };
   const values = formValues(formData);
   const parsed = loginSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
@@ -336,6 +340,7 @@ export async function requestPasswordReset(_prev: ActionState, formData: FormDat
 }
 
 export async function completePasswordReset(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  if (!sessionConfigured()) return { error: SESSION_NOT_CONFIGURED };
   const parsed = passwordReset.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error) };
   const user = await resetPassword(parsed.data.token, parsed.data.password);
