@@ -70,6 +70,29 @@ Anyone can browse and fill a cart without an account. A guest cart is kept for 3
 
 At checkout, guests are asked to create an account (or sign in), and are then taken straight back to the same checkout. Everything in the guest cart moves into the account; if the account already has some of the same items, the quantities are added together. Signing in later from a guest cart merges it the same way.
 
+## Photos
+
+- **Store front:** supermarkets add a photo of the shop front at sign-up (recommended) or later on *Store profile*. It's shown at the top of the store's page and to admins reviewing the store.
+- **Riders:** add a face photo (required) and a vehicle photo at sign-up, or later under *Profile & vehicle*. Stores see the photo when handing over an order, customers see it on their order, and admins see both when approving.
+- Phones shrink photos before uploading (a 10 MB camera photo becomes about 0.5 MB), so big pictures upload quickly.
+- **Storage:** images go to Vercel Blob when it's connected (recommended; Vercel → Storage → Blob). Without it, on Vercel they're saved in the database, so uploads work out of the box. Locally they're saved to `./uploads`.
+
+## Manual inventory (no POS needed)
+
+Each store picks how it keeps stock, at sign-up or under *Store profile*:
+
+- **On SubNet (manual):** add products with a price, quantity and photo.
+  - On the Products list, tap **−** when one sells in the store and **+** when stock arrives.
+  - On a product page, add, remove (sold, damaged or expired) or set an exact count.
+  - **Stock count** (Products → Stock count) lets staff walk the shelves and type in what's there.
+  - Every change, including SubNet orders, is kept in the product's stock history.
+- **From a POS:** CSV import and the live POS connection.
+
+## Dashboards
+
+- **Supermarket:** today's sales, orders waiting (with type and payment), tonight's 10 PM payout, low-stock items with − / + buttons, a 7-day sales chart, live open/close and pause controls, and a setup checklist.
+- **Rider:** photo and vehicle, the online switch, today's and this week's earnings, what's waiting to be paid, cash held against the limit, the current job, jobs available, and recent deliveries.
+
 ## Shopping list (find one store with everything)
 
 Shoppers tap **Add to list** on products, then open the list (icon next to the cart, or `/basket`). SubNet ranks supermarkets by distance from the shopper's location or a saved address (by price if neither is set):

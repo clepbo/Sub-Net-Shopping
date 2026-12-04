@@ -8,7 +8,11 @@ import { formatNaira } from "@/lib/money";
 import { ApprovalBadge, ApprovalNotice } from "@/components/approval";
 import { AcceptButton, LocationSharer } from "@/components/forms/rider-delivery-forms";
 import { OnlineToggle } from "@/components/forms/rider-forms";
-import { Card, EmptyState, LinkButton, Page, SectionTitle, StatTile } from "@/components/ui";
+import { Card, EmptyState, LinkButton, Page, SectionTitle, StatTile, cx } from "@/components/ui";
+import { RiderPhoto } from "@/components/rider-photo";
+import { riderActivity } from "@/lib/dashboards";
+import { cashLimitKobo } from "@/lib/rider-wallet";
+import { formatDateTime } from "@/lib/time";
 import { WelcomePanel } from "@/components/welcome-panel";
 import { PushToggle } from "@/components/push-toggle";
 import { vapidPublicKey } from "@/lib/push";
@@ -17,16 +21,20 @@ export default async function RiderDashboard({ searchParams }: { searchParams: P
   const { user, rider } = await requireRider();
   const { welcome } = await searchParams;
   const working = rider.status === "APPROVED" && rider.isOnline;
-  const [active, jobs, earnings] = await Promise.all([
+  const [active, jobs, earnings, activity, limitKobo] = await Promise.all([
     activeAssignment(rider.id),
     working ? availableDeliveries(rider) : Promise.resolve([]),
     riderEarningsSummary(rider.id),
+    riderActivity(rider.id),
+    cashLimitKobo(),
   ]);
+  const owed = Math.max(0, -rider.walletBalanceKobo);
 
   return (
     <Page>
-      <div className="flex items-center justify-between rounded-2xl bg-brand-900 p-4 text-white shadow-md">
-        <div className="min-w-0">
+      <div className="flex items-center gap-3 rounded-2xl bg-brand-900 p-4 text-white shadow-md">
+        <RiderPhoto url={rider.photoUrl} name={user.firstName} />
+        <div className="min-w-0 flex-1">
           <p className="text-[10px] font-bold tracking-wider text-accent-400 uppercase">SubNet rider</p>
           <h1 className="truncate text-lg font-black">
             {user.firstName} {user.lastName}
@@ -52,7 +60,13 @@ export default async function RiderDashboard({ searchParams }: { searchParams: P
         <ApprovalNotice status={rider.status} reason={rider.statusReason} kind="rider" />
       )}
 
-      <Card className="space-y-2">
+      {!rider.photoUrl && (
+        <Link href="/rider/vehicle" className="block rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
+          <span className="font-bold">Add your photo.</span> Stores check it before handing over orders →
+        </Link>
+      )}
+
+      <Card className={cx("space-y-2", rider.isOnline ? "border-brand-500 ring-1 ring-brand-500" : "")}>
         <OnlineToggle online={rider.isOnline} canGoOnline={rider.status === "APPROVED"} />
         {working && <LocationSharer />}
         {rider.status === "APPROVED" && <PushToggle publicKey={vapidPublicKey()} />}
@@ -66,16 +80,21 @@ export default async function RiderDashboard({ searchParams }: { searchParams: P
           </p>
         </Link>
       )}
-      {!rider.cashBlockedAt && rider.walletBalanceKobo < 0 && (
-        <Link href="/rider/wallet" className="block rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">
-          You&apos;re holding <span className="font-bold">{formatNaira(-rider.walletBalanceKobo)}</span> in collected cash. Pay it in soon →
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <StatTile label="Earned today" value={formatNaira(activity.todayKobo)} tone="green" hint={`${activity.todayCount} deliver${activity.todayCount === 1 ? "y" : "ies"}`} />
+        <StatTile label="This week" value={formatNaira(activity.weekKobo)} tone="blue" hint={`${activity.weekCount} deliveries`} />
+        <Link href="/rider/earnings">
+          <StatTile label="Waiting to be paid" value={formatNaira(earnings.eligibleKobo)} hint={earnings.pendingKobo ? `+ ${formatNaira(earnings.pendingKobo)} in progress` : "Your next payout"} />
         </Link>
-      )}
-      <div className="grid grid-cols-3 gap-2">
-        <StatTile label="Payable" value={formatNaira(earnings.eligibleKobo)} tone="green" />
-        <StatTile label="In progress" value={formatNaira(earnings.pendingKobo)} tone="yellow" />
-        <StatTile label="Delivered" value={earnings.completed} />
+        <Link href="/rider/wallet">
+          <StatTile label="Cash you hold" value={formatNaira(owed)} tone={rider.cashBlockedAt ? "red" : owed ? "yellow" : "gray"} hint={`Limit ${formatNaira(limitKobo)}`} />
+        </Link>
       </div>
+      {owed > 0 && (
+        <div className="h-2 overflow-hidden rounded-full bg-gray-200" role="img" aria-label={`Holding ${Math.round((owed / Math.max(1, limitKobo)) * 100)}% of your cash limit`}>
+          <div className={cx("h-full rounded-full", owed >= limitKobo ? "bg-red-600" : owed >= limitKobo * 0.75 ? "bg-amber-500" : "bg-brand-600")} style={{ width: `${Math.min(100, (owed / Math.max(1, limitKobo)) * 100)}%` }} />
+        </div>
+      )}
 
       {active && (
         <Link href={`/rider/deliveries/${active.id}`} className="flex items-center justify-between gap-3 rounded-2xl bg-accent-400 p-4 text-brand-950">
@@ -133,6 +152,33 @@ export default async function RiderDashboard({ searchParams }: { searchParams: P
         </section>
       )}
 
+      {activity.recent.length > 0 && (
+        <Card className="space-y-2">
+          <SectionTitle>Recent deliveries</SectionTitle>
+          <ul className="divide-y divide-gray-100">
+            {activity.recent.map((j) => (
+              <li key={j.id}>
+                <Link href={`/rider/deliveries/${j.id}`} className="flex items-center gap-3 py-2 text-sm hover:bg-gray-50">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">
+                      <span className="font-mono">{j.order.number}</span> · {j.order.supermarket.name}
+                    </span>
+                    <span className="block truncate text-xs text-gray-500">
+                      {formatDateTime(j.deliveredAt ?? j.assignedAt)}
+                      {j.order.paymentMethod === "CASH_ON_DELIVERY" ? " · cash order" : ""}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className={cx("block font-bold tabular-nums", j.earningStatus === "VOID" ? "text-gray-400 line-through" : "text-brand-800")}>{formatNaira(j.riderEarningKobo)}</span>
+                    <span className="text-[11px] text-gray-500">{j.status === "DELIVERED" ? "Delivered" : j.status === "FAILED" ? "Returned" : "Cancelled"}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <div className="flex flex-wrap gap-2">
         <LinkButton href="/rider/wallet" variant="secondary" size="sm">
           Cash wallet
@@ -141,7 +187,7 @@ export default async function RiderDashboard({ searchParams }: { searchParams: P
           Earnings &amp; payouts
         </LinkButton>
         <LinkButton href="/rider/vehicle" variant="secondary" size="sm">
-          Vehicle details
+          Profile &amp; vehicle
         </LinkButton>
       </div>
     </Page>
