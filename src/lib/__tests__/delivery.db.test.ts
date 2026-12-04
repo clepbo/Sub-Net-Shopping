@@ -209,4 +209,15 @@ describe.skipIf(!enabled)("delivery (database)", async () => {
     expect(o.delivery?.earningStatus).toBe("VOID");
     expect(o.payments.flatMap((p) => p.refunds).reduce((n, r) => n + r.amountKobo, 0)).toBe(o.totalKobo);
   });
+
+  it("locks a delivery after five wrong PINs, so the PIN can't be guessed", async () => {
+    const { orderId, assignmentId } = await outForDelivery(riders.bike2);
+    for (let i = 0; i < 5; i++) await expect(deliveries.completeDelivery(riders.bike2, assignmentId, "000000")).rejects.toThrow(/doesn't match/);
+    const pin = (await order(orderId)).pickupPin;
+    await expect(deliveries.completeDelivery(riders.bike2, assignmentId, pin)).rejects.toThrow(/Too many wrong PINs/);
+    await db.authAttempt.deleteMany({ where: { kind: "pin", identifier: assignmentId } });
+    await deliveries.completeDelivery(riders.bike2, assignmentId, pin);
+    expect((await order(orderId)).status).toBe("DELIVERED");
+  });
 });
+

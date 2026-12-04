@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
@@ -22,7 +23,7 @@ export async function saveAddress(_prev: ActionState, formData: FormData): Promi
   await db.customerAddress.create({ data: { userId: user.id, ...parsed.data } });
   revalidatePath("/", "layout");
   const next = String(formData.get("next") ?? "");
-  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/account/addresses");
+  redirect(safeRedirectPath(next) ?? "/account/addresses");
 }
 
 export async function deleteAddress(formData: FormData) {

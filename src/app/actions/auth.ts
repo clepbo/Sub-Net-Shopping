@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { createSession, destroySession } from "@/lib/session";
 import { mergeGuestCart } from "@/lib/cart-owner";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 import { ROLE_HOME, SESSION_NOT_CONFIGURED, sessionConfigured } from "@/lib/session-token";
 import { normalizeNigerianPhone } from "@/lib/phone";
 import { logActivity, notify } from "@/lib/activity";
@@ -50,10 +51,7 @@ async function takenIdentity(email: string, phone: string) {
 }
 
 /** Only same-site relative paths, so `next` can't send anyone off-site. */
-function safeNext(value: FormDataEntryValue | null) {
-  const next = String(value ?? "");
-  return next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : null;
-}
+const safeNext = (value: FormDataEntryValue | null) => safeRedirectPath(value);
 
 /** Stores an uploaded photo if one was chosen. */
 async function optionalImage(formData: FormData, field: string, folder: string): Promise<{ url: string | null } | { error: string }> {
@@ -67,6 +65,19 @@ async function optionalImage(formData: FormData, field: string, folder: string):
   }
 }
 
+/** Caps new accounts per network (IP) per hour, so sign-up can't be scripted. */
+async function registrationLimited() {
+  const ip = await clientIp();
+  if (!ip) return null;
+  const wait = await lockedFor("register", "register", ip);
+  return wait ? `Too many new accounts from this network. Please try again in ${wait} minute${wait === 1 ? "" : "s"}.` : null;
+}
+
+async function countRegistration() {
+  const ip = await clientIp();
+  if (ip) await recordAttempt("register", "register", ip, true);
+}
+
 function isUniqueViolation(err: unknown) {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 }
@@ -78,6 +89,8 @@ async function notifyAdmins(title: string, body: string) {
 
 export async function registerCustomer(_prev: ActionState, formData: FormData): Promise<ActionState> {
   if (!sessionConfigured()) return { error: SESSION_NOT_CONFIGURED };
+  const tooMany = await registrationLimited();
+  if (tooMany) return { error: tooMany };
   const values = formValues(formData);
   const parsed = customerRegistration.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
@@ -107,6 +120,7 @@ export async function registerCustomer(_prev: ActionState, formData: FormData): 
   const newUserId = user.id;
   // Bookkeeping runs after the response so sign-up feels instant.
   after(() => logActivity({ actorId: newUserId, action: "customer.registered", targetType: "user", targetId: newUserId }));
+  await countRegistration();
   await createSession({ uid: user.id, role: user.role, ver: user.sessionVersion });
   // Anything they put in their cart as a guest comes with them.
   await mergeGuestCart(user.id);
@@ -123,6 +137,8 @@ const DEFAULT_HOURS = Array.from({ length: 7 }, (_, dayOfWeek) => ({
 
 export async function registerSupermarket(_prev: ActionState, formData: FormData): Promise<ActionState> {
   if (!sessionConfigured()) return { error: SESSION_NOT_CONFIGURED };
+  const tooMany = await registrationLimited();
+  if (tooMany) return { error: tooMany };
   const values = formValues(formData);
   const raw = Object.fromEntries(formData) as Record<string, FormDataEntryValue>;
   delete raw.logo;
@@ -197,12 +213,15 @@ export async function registerSupermarket(_prev: ActionState, formData: FormData
       notify(ownerId, "Registration received", "Your supermarket is pending approval. We'll notify you once an admin has reviewed it."),
     ]),
   );
+  await countRegistration();
   await createSession({ uid: user.id, role: user.role, ver: user.sessionVersion });
   redirect("/merchant?welcome=1");
 }
 
 export async function registerRider(_prev: ActionState, formData: FormData): Promise<ActionState> {
   if (!sessionConfigured()) return { error: SESSION_NOT_CONFIGURED };
+  const tooMany = await registrationLimited();
+  if (tooMany) return { error: tooMany };
   const values = formValues(formData);
   const parsed = riderRegistration.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
@@ -257,6 +276,7 @@ export async function registerRider(_prev: ActionState, formData: FormData): Pro
       notify(riderUserId, "Registration received", "Your rider account is pending approval. We'll notify you once an admin has reviewed it."),
     ]),
   );
+  await countRegistration();
   await createSession({ uid: user.id, role: user.role, ver: user.sessionVersion });
   redirect("/rider?welcome=1");
 }

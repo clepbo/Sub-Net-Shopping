@@ -51,6 +51,8 @@ export function orderCommission(items: { unitPriceKobo: number; shelfPriceKobo: 
   return { kobo: commissionOn(subtotalKobo, commissionPercent), percent: commissionPercent };
 }
 
+export const MAX_ORDERS_PER_HOUR = 15;
+
 export class OrderError extends Error {}
 
 /** A 6-digit PIN not used by another open order at this store, and a QR token. */
@@ -88,6 +90,9 @@ export async function placeOrder(opts: {
     if (existing.customerId !== customerId) throw new OrderError("This checkout has expired. Please try again.");
     return existing.id;
   }
+  // A cap on orders per customer per hour stops scripted orders (and the SMS each one sends).
+  const recent = await db.order.count({ where: { customerId, placedAt: { gte: new Date(Date.now() - 3600_000) } } });
+  if (recent >= MAX_ORDERS_PER_HOUR) throw new OrderError("You've placed a lot of orders in the last hour. Please wait a little before placing another.");
   if (paymentMethod === "ONLINE" && !onlinePaymentsAvailable()) throw new OrderError("Online payment isn't available right now. Choose pay at the store.");
   if (fulfilment === "DELIVERY" && paymentMethod === "PAY_AT_STORE") throw new OrderError("Delivery orders are paid online or in cash to the rider.");
   if (fulfilment === "PICKUP" && paymentMethod === "CASH_ON_DELIVERY") throw new OrderError("Cash on delivery is only for delivery orders.");

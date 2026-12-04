@@ -61,6 +61,7 @@ model User {
   orders            Order[]              @relation("CustomerOrders")
   orderEvents       OrderEvent[]
   resetTokens       PasswordResetToken[]
+  sessions          UserSession[]
 
   @@index([role, status])
 }
@@ -863,4 +864,20 @@ model StockMovement {
   createdAt     DateTime    @default(now())
 
   @@index([inventoryId, createdAt])
+}
+
+/// One signed-in device. The session cookie carries its id, so signing out
+/// (or an idle timeout) ends it on the server, not just in the browser.
+model UserSession {
+  id         String    @id
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  userAgent  String?
+
+  @@index([userId])
+  @@index([expiresAt])
 }

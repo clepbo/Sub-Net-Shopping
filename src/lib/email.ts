@@ -22,7 +22,8 @@ export async function sendEmail(msg: Email): Promise<boolean> {
     const res = await fetch(`${process.env.RESEND_BASE_URL ?? "https://api.resend.com"}/emails`, {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: [msg.to], subject: msg.subject, text: msg.text, html: msg.html }),
+      // No line breaks in header values (subject, recipient), so nothing can be injected into headers.
+      body: JSON.stringify({ from, to: [msg.to.replace(/[\r\n]/g, "")], subject: msg.subject.replace(/[\r\n]+/g, " "), text: msg.text, html: msg.html }),
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) console.error(`[email] Resend ${res.status}: ${await res.text().catch(() => "")}`);

@@ -3,6 +3,7 @@ import "server-only";
 // system matches the customer's QR token or PIN to a ready, uncollected
 // order at their own store. Once collected the credential no longer works.
 import { db } from "./db";
+import { lockedFor, recordAttempt } from "./throttle";
 import { changeOrderStatus, OrderError } from "./orders";
 
 export type PickupLookup =
@@ -15,13 +16,21 @@ export async function findOrderForPickup(supermarketId: string, credential: { to
   if (!token && !pin) return { ok: false, reason: "Scan the customer's QR code or enter their 6-digit PIN" };
   if (pin && !/^\d{6}$/.test(pin)) return { ok: false, reason: "The PIN is 6 digits" };
 
+  // Wrong PINs are limited per store, so staff (or anyone with a staff login) can't guess them.
+  const pinKey = `store:${supermarketId}`;
+  if (!token && (await lockedFor("pickupPin", pinKey, null))) {
+    return { ok: false, reason: "Too many wrong PINs. Wait 15 minutes or scan the customer's QR code instead." };
+  }
   const order = token
     ? await db.order.findUnique({ where: { pickupToken: token }, select: { id: true, supermarketId: true, status: true, fulfilment: true } })
     : await db.order.findFirst({
         where: { supermarketId, pickupPin: pin, status: { in: ["PLACED", "CONFIRMED", "READY_FOR_PICKUP"] } },
         select: { id: true, supermarketId: true, status: true, fulfilment: true },
       });
-  if (!order) return { ok: false, reason: "No order matches this code. Check the PIN, or that the order hasn't already been collected." };
+  if (!order) {
+    if (!token) await recordAttempt("pickupPin", pinKey, null, false);
+    return { ok: false, reason: "No order matches this code. Check the PIN, or that the order hasn't already been collected." };
+  }
   if (order.supermarketId !== supermarketId) return { ok: false, reason: "This order is for a different supermarket." };
   if (order.status === "COLLECTED") return { ok: false, reason: "This order has already been collected. The code has expired." };
   if (order.status === "CANCELLED") return { ok: false, reason: "This order was cancelled." };

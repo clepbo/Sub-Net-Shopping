@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CustomerRegisterForm } from "@/components/forms/register-forms";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 import { AuthLayout } from "@/components/auth-layout";
 
 export const metadata: Metadata = { title: "Create a shopper account" };
@@ -21,7 +22,7 @@ export default async function RegisterCustomerPage({ searchParams }: { searchPar
         </p>
       }
     >
-      <CustomerRegisterForm next={next?.startsWith("/") && !next.startsWith("//") ? next : undefined} />
+      <CustomerRegisterForm next={safeRedirectPath(next) ?? undefined} />
     </AuthLayout>
   );
 }

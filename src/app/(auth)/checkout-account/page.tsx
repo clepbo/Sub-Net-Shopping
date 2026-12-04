@@ -5,12 +5,13 @@ import { ShoppingCart } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { cartCount } from "@/lib/cart";
 import { cartOwner } from "@/lib/cart-owner";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 import { AuthLayout } from "@/components/auth-layout";
 import { CustomerRegisterForm } from "@/components/forms/register-forms";
 
 export const metadata: Metadata = { title: "Create an account to check out" };
 
-const safe = (v: string | undefined) => (v && v.startsWith("/") && !v.startsWith("//") ? v : "/cart");
+const safe = (v: string | undefined) => safeRedirectPath(v) ?? "/cart";
 
 /** Where guests land when they check out: sign up (or sign in) without losing their cart. */
 export default async function CheckoutAccountPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {

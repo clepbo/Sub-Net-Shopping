@@ -12,6 +12,8 @@ export type SessionPayload = {
   role: Role;
   /** Must match User.sessionVersion, so sessions can be revoked. */
   ver: number;
+  /** UserSession row id: this device's session, revocable on its own. */
+  sid?: string;
 };
 
 /** False when SESSION_SECRET is missing or too short, so nobody can be signed in. */
@@ -31,7 +33,7 @@ function secretKey() {
 }
 
 export async function signSession(payload: SessionPayload) {
-  return new SignJWT({ role: payload.role, ver: payload.ver })
+  return new SignJWT({ role: payload.role, ver: payload.ver, ...(payload.sid ? { sid: payload.sid } : {}) })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.uid)
     .setIssuedAt()
@@ -46,10 +48,15 @@ export async function verifySession(token: string | undefined): Promise<SessionP
     if (typeof payload.sub !== "string" || typeof payload.role !== "string" || typeof payload.ver !== "number") {
       return null;
     }
-    return { uid: payload.sub, role: payload.role as Role, ver: payload.ver };
+    return { uid: payload.sub, role: payload.role as Role, ver: payload.ver, sid: typeof payload.sid === "string" ? payload.sid : undefined };
   } catch {
     return null;
   }
+}
+
+/** Sessions end after this long without activity: admins sooner, as they can do the most. */
+export function idleTimeoutMs(role: Role) {
+  return role === "ADMIN" ? 12 * 3600_000 : 7 * 24 * 3600_000;
 }
 
 /** Where each role lands after signing in. */

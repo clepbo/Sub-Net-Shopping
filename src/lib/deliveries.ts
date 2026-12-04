@@ -9,6 +9,7 @@ import { changeOrderStatus, OrderError } from "./orders";
 import { commissionOn, DELIVERY_FAILURE_LABEL, type DeliveryFailure } from "./order-rules";
 import { getSettings } from "./settings";
 import { queuePush } from "./push";
+import { lockedFor, recordAttempt } from "./throttle";
 import { BLOCKED_MESSAGE, cashJobAllowed, cashLimitKobo } from "./rider-wallet";
 import { Prisma } from "@/generated/prisma/client";
 
@@ -140,7 +141,12 @@ export async function markPickedUp(rider: RiderContext, assignmentId: string) {
 export async function completeDelivery(rider: RiderContext, assignmentId: string, pin: string) {
   const a = await db.deliveryAssignment.findFirst({ where: { id: assignmentId, riderId: rider.id, status: "PICKED_UP" }, include: { order: true } });
   if (!a) throw new OrderError("Delivery not found");
-  if (pin.replace(/\s/g, "") !== a.order.pickupPin) throw new OrderError("That PIN doesn't match. Ask the customer to check their order page.");
+  // Five wrong PINs lock this delivery for an hour, so the PIN can't be guessed.
+  if (await lockedFor("pin", a.id, null)) throw new OrderError("Too many wrong PINs for this delivery. Ask the customer to read their PIN from the order page, or contact SubNet support.");
+  if (pin.replace(/\s/g, "") !== a.order.pickupPin) {
+    await recordAttempt("pin", a.id, null, false);
+    throw new OrderError("That PIN doesn't match. Ask the customer to check their order page.");
+  }
   await changeOrderStatus({ orderId: a.orderId, actor: "RIDER", actorId: rider.userId, to: "DELIVERED" });
   await db.$transaction((tx) => notifyStoreStaff(tx, a.order.supermarketId, `Order ${a.order.number} delivered`, "The customer confirmed delivery with their PIN."));
 }

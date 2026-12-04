@@ -11,6 +11,7 @@ import { db } from "../db";
 import { upsertListing, deriveAvailability, parseNairaToKobo } from "../inventory";
 import { planImport } from "../csv-import";
 import { listingPrices } from "../pricing";
+import { safeFetchText } from "../net-guard";
 
 const hashKey = (key: string) => createHash("sha256").update(key).digest("hex");
 
@@ -161,10 +162,8 @@ export async function syncFeed(supermarketId: string) {
   const run = await db.posSyncRun.create({ data: { supermarketId, provider: "feed" } });
   await db.supermarket.update({ where: { id: supermarketId }, data: { posFeedSyncedAt: new Date() } });
   try {
-    const res = await fetch(store.posFeedUrl, { signal: AbortSignal.timeout(20_000), redirect: "follow", cache: "no-store" });
-    if (!res.ok) throw new Error(`The feed returned HTTP ${res.status}`);
-    const text = await res.text();
-    if (text.length > 4 * 1024 * 1024) throw new Error("The feed is larger than 4 MB");
+    // Checks the host resolves to public addresses (and each redirect), and caps the size.
+    const text = await safeFetchText(store.posFeedUrl, { maxBytes: 4 * 1024 * 1024, timeoutMs: 20_000 });
     const plan = planImport(text, await categoryResolver());
     if (plan.items.length === 0) throw new Error(plan.errors[0]?.message ?? "The feed has no products");
     let updated = 0;

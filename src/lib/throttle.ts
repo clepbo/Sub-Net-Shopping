@@ -7,6 +7,11 @@ export const LIMITS = {
   login: { perIdentifier: 5, perIp: 30, windowMinutes: 15 },
   reset: { perIdentifier: 3, perIp: 10, windowMinutes: 60 },
   setup: { perIdentifier: 5, perIp: 10, windowMinutes: 60 },
+  /** Wrong delivery PINs per delivery, wrong pickup PINs per store. */
+  pin: { perIdentifier: 5, perIp: 1_000_000, windowMinutes: 60 },
+  pickupPin: { perIdentifier: 20, perIp: 1_000_000, windowMinutes: 15 },
+  // Mobile networks share IPs, so this is generous: it stops scripts, not families.
+  register: { perIdentifier: 1_000_000, perIp: 20, windowMinutes: 60 },
 } as const;
 
 export type AttemptKind = keyof typeof LIMITS;
@@ -52,4 +57,8 @@ export async function clearFailures(identifier: string) {
 /** Drops attempt rows older than a day (run by the background jobs). */
 export async function pruneAttempts(now = new Date()) {
   await db.authAttempt.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - 24 * 3600_000) } } });
+  // Ended sessions are kept a month for reference, then removed.
+  await db.userSession.deleteMany({
+    where: { OR: [{ expiresAt: { lt: now } }, { revokedAt: { lt: new Date(now.getTime() - 30 * 24 * 3600_000) } }] },
+  });
 }
