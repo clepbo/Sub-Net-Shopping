@@ -11,7 +11,15 @@ const COLUMNS: { title: string; links: [string, string][] }[] = [
 export function SiteFooter() {
   return (
     <footer className="mt-10 bg-brand-950 text-brand-100">
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-5">
+      {/* Phones: a short strip, like an app's about row */}
+      <nav aria-label="Footer" className="flex flex-wrap justify-center gap-x-4 gap-y-1 px-4 pt-5 text-sm lg:hidden">
+        {[["Sell on SubNet", "/register/supermarket"], ["Deliver with SubNet", "/register/rider"], ["Terms", "/terms"], ["Privacy", "/privacy"], ["Refunds", "/refunds"]].map(([label, href]) => (
+          <Link key={href} href={href} className="inline-flex min-h-9 items-center hover:text-white">
+            {label}
+          </Link>
+        ))}
+      </nav>
+      <div className="mx-auto hidden max-w-7xl gap-8 px-4 py-10 lg:grid lg:grid-cols-5">
         <div className="space-y-3">
           <Link href="/" className="flex items-center gap-2 text-white">
             <LogoMark className="h-8 w-8" />

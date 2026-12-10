@@ -14,6 +14,7 @@ export default function PrivacyPage() {
           <li>Order details: what you buy, from which supermarket, pickup times and delivery addresses (including a map pin if you add one).</li>
           <li>Payment records: amounts and references from our payment partners. We don&apos;t store card numbers.</li>
           <li>For supermarkets: business details, CAC number, bank account for payouts. For riders: vehicle and licence details, bank account and cash-collection records.</li>
+          <li>Location, only when you ask for directions: your device&apos;s position is used to draw the route and is sent to our routing provider for that purpose. We don&apos;t keep it, except a rider&apos;s position during an active delivery so the customer can follow it.</li>
           <li>Technical data: device and browser information and IP address, used for security such as blocking repeated failed sign-ins.</li>
         </ul>
       </section>

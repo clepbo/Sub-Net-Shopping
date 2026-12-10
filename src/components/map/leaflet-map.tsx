@@ -10,8 +10,8 @@ import type { LatLngBoundsExpression } from "leaflet";
  * NEXT_PUBLIC_MAP_TILE_URL (and its attribution) to a hosted service such as
  * MapTiler, Stadia Maps or Mapbox once it grows. See README.
  */
-const TILE_URL = process.env.NEXT_PUBLIC_MAP_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-const TILE_ATTRIBUTION =
+export const TILE_URL = process.env.NEXT_PUBLIC_MAP_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+export const TILE_ATTRIBUTION =
   process.env.NEXT_PUBLIC_MAP_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 export type MapPoint = { lat: number; lng: number; label: string; color: string };

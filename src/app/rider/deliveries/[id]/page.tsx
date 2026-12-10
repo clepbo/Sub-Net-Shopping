@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Navigation, Phone } from "lucide-react";
+import { ArrowLeft, Phone } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireRider } from "@/lib/riders";
-import { directionsUrl } from "@/lib/geo";
+import { Directions } from "@/components/map/directions";
 import { formatNaira } from "@/lib/money";
 import { formatNigerianPhone } from "@/lib/phone";
 import { DeliveredForm, FailedDeliveryForm, HandBackButton, LocationSharer, PickedUpButton } from "@/components/forms/rider-delivery-forms";
-import { LeafletMap, MAP_COLORS } from "@/components/map";
-import { Badge, Card, Notice, Page, SectionTitle, buttonClass, cx } from "@/components/ui";
+import { LeafletMap } from "@/components/map";
+import { MAP_COLORS } from "@/components/map/colors";
+import { Badge, Card, Notice, Page, SectionTitle, cx } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Delivery" };
 
@@ -31,7 +32,16 @@ export default async function RiderDeliveryPage({ params }: { params: Promise<{ 
     ...(o.deliveryLat !== null && o.deliveryLng !== null ? [{ lat: o.deliveryLat, lng: o.deliveryLng, label: "Customer", color: MAP_COLORS.customer }] : []),
     ...(rider.lastLat !== null && rider.lastLng !== null ? [{ lat: rider.lastLat, lng: rider.lastLng, label: "You", color: MAP_COLORS.rider }] : []),
   ];
-  const nav = toStore || returning ? (s.latitude !== null && s.longitude !== null ? directionsUrl(s.latitude, s.longitude) : null) : o.deliveryLat !== null && o.deliveryLng !== null ? directionsUrl(o.deliveryLat, o.deliveryLng) : null;
+  const headingToStore = toStore || returning;
+  const target =
+    headingToStore
+      ? s.latitude !== null && s.longitude !== null
+        ? { lat: s.latitude, lng: s.longitude, label: s.name }
+        : null
+      : o.deliveryLat !== null && o.deliveryLng !== null
+        ? { lat: o.deliveryLat, lng: o.deliveryLng, label: "Customer" }
+        : null;
+  const lastSpot = rider.lastLat !== null && rider.lastLng !== null ? { lat: rider.lastLat, lng: rider.lastLng } : null;
 
   return (
     <Page className="max-w-3xl">
@@ -66,9 +76,20 @@ export default async function RiderDeliveryPage({ params }: { params: Promise<{ 
 
       {!done && (
         <>
-          <div className="h-72 overflow-hidden rounded-2xl border border-gray-200">
-            <LeafletMap className="h-full w-full" points={points} />
-          </div>
+          {target ? (
+            <Directions
+              key={`${target.lat},${target.lng}`}
+              destination={target}
+              points={points.filter((p) => p.label !== "You")}
+              fallbackOrigin={lastSpot}
+              startOpen
+              buttonLabel={`Navigate to ${headingToStore ? "the store" : "the customer"}`}
+            />
+          ) : (
+            <div className="h-72 overflow-hidden rounded-2xl border border-gray-200">
+              <LeafletMap className="h-full w-full" points={points} />
+            </div>
+          )}
           <LocationSharer />
         </>
       )}
@@ -107,11 +128,6 @@ export default async function RiderDeliveryPage({ params }: { params: Promise<{ 
 
       {!done && (
         <Card className="space-y-3">
-          {nav && (
-            <a href={nav} target="_blank" rel="noopener noreferrer" className={cx(buttonClass("secondary"), "w-full")}>
-              <Navigation className="h-4 w-4" aria-hidden /> Navigate to {toStore || returning ? "the store" : "the customer"}
-            </a>
-          )}
           {toStore ? (
             <>
               {o.status !== "READY_FOR_PICKUP" && <p className="text-sm text-amber-800">The store is still packing this order.</p>}

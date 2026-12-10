@@ -63,6 +63,8 @@ Messages are capped at two SMS pages. Without a key, they're printed to the serv
 
 Maps use OpenStreetMap's free tiles by default. That's fine for testing, but its usage policy doesn't allow heavy traffic. Once you have real users, sign up with a hosted tile service such as MapTiler, Stadia Maps or Mapbox (each has a free tier), then set `NEXT_PUBLIC_MAP_TILE_URL` and `NEXT_PUBLIC_MAP_ATTRIBUTION` (example in `.env.example`) and redeploy. No code change is needed.
 
+Directions are shown inside SubNet (route on the map, next turn, time and distance left, live position). The route comes from an OSRM-compatible routing service through `/api/route`. By default that is the public OSRM demo server, which is fine for testing but has a fair-use policy. For production, run your own OSRM with Nigeria's map data (free, from Geofabrik) or use a hosted OSRM-compatible provider, then set `ROUTING_URL` (for example `https://routing.example.com`) and redeploy. Riders and shoppers can still choose “Open in Google Maps instead”.
+
 ## Live POS connection
 
 Under **Store profile → Live POS connection**, a manager can connect any POS in two ways. Prices from the POS are shelf prices; the markup is added for customers.

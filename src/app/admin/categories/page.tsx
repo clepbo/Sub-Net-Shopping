@@ -21,7 +21,7 @@ export default async function AdminCategories() {
   return (
     <Page>
       <PageTitle eyebrow="Admin" title="Categories" subtitle="Departments shoppers browse by. Two levels: categories and subcategories." />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <ul className="space-y-3">
           {categories.map((c) => (
             <li key={c.id}>

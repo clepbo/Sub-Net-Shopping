@@ -12,12 +12,12 @@ export default async function CategoriesPage() {
       <PageTitle title="Shop by category" subtitle="Browse products from verified supermarkets across Benin City." />
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {categories.map((c) => (
-          <li key={c.id} className="rounded-2xl border border-gray-200 bg-white p-4 transition hover:border-brand-500">
+          <li key={c.id} className="min-w-0 rounded-2xl border border-gray-200 bg-white p-3 sm:p-4 transition hover:border-brand-500">
             <Link href={`/categories/${c.slug}`} className="flex items-center gap-3">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-2xl" aria-hidden>
                 {c.icon ?? "🛒"}
               </span>
-              <span className="font-bold text-gray-900">{c.name}</span>
+              <span className="min-w-0 font-bold break-words text-gray-900 [hyphens:auto]">{c.name}</span>
             </Link>
             {c.children.length > 0 && (
               <ul className="mt-3 flex flex-wrap gap-1.5">

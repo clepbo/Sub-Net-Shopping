@@ -38,6 +38,42 @@
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* App-like behaviour on phones: no sideways wobble, no double-tap zoom delay,
+   no grey flash on tap, and no rubber-band behind the fixed bars. */
+@layer base {
+  html,
+  body {
+    overflow-x: clip;
+    overscroll-behavior-y: none;
+  }
+  a,
+  button,
+  label,
+  summary,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+  nav[aria-label="Main"] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  @media (display-mode: standalone) {
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    input,
+    textarea,
+    [contenteditable] {
+      -webkit-user-select: text;
+      user-select: text;
+    }
+  }
+}
 
 /* Receipts print without the site chrome. */
 @media print {

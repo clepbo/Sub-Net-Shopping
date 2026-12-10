@@ -39,9 +39,9 @@ export async function SiteHeader() {
   );
 
   return (
-    <header className="sticky top-0 z-40 bg-white shadow-sm">
-      {/* Utility bar */}
-      <div className="bg-brand-900 text-xs text-white">
+    <header className="pt-safe sticky top-0 z-40 bg-white shadow-sm">
+      {/* Utility bar (desktop; phones use the tab bar for sign-in) */}
+      <div className="hidden bg-brand-900 text-xs text-white lg:block">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-1.5">
           <span className="flex items-center gap-1 text-brand-100">
             <MapPin className="h-3.5 w-3.5" aria-hidden />
@@ -75,9 +75,9 @@ export async function SiteHeader() {
       </div>
 
       {/* Main bar */}
-      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-2.5 lg:gap-8 lg:py-3">
+      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-2 lg:gap-8 lg:py-3">
         <Link href="/" className="shrink-0" aria-label="SubNet Shopping home">
-          <Wordmark className="h-10 w-auto lg:h-12" />
+          <Wordmark className="h-9 w-auto lg:h-12" />
         </Link>
         <SearchBox className="hidden flex-1 lg:flex" />
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
@@ -124,7 +124,7 @@ export async function SiteHeader() {
       </div>
 
       {/* Phone search */}
-      <div className="px-4 pb-3 lg:hidden">
+      <div className="px-4 pb-2.5 lg:hidden">
         <SearchBox />
       </div>
 

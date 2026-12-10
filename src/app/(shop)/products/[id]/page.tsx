@@ -57,7 +57,7 @@ export default async function ProductPage({ params }: Props) {
         )}
       </nav>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
         <ProductGallery images={product.images} name={product.name} />
 
         <div className="space-y-5">

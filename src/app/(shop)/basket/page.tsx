@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, ListChecks, MapPin, Navigation, Trophy } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ListChecks, MapPin, Trophy } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { findStoresForList, parseListParam } from "@/lib/basket";
 import type { RankedStore } from "@/lib/basket-rank";
-import { directionsUrl } from "@/lib/geo";
 import { formatNaira } from "@/lib/money";
+import { Directions } from "@/components/map/directions";
 import { ProductImage } from "@/components/product-card";
 import { StoreLogo } from "@/components/store-logo";
 import { ClearList, ListSync, RemoveFromList, UseMyLocation } from "@/components/shopping-list";
@@ -60,7 +60,7 @@ export default async function BasketPage({ searchParams }: { searchParams: Promi
           <LinkButton href="/products">Browse products</LinkButton>
         </EmptyState>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
           <aside className="space-y-4">
             <Card className="space-y-3">
               <SectionTitle action={<ClearList />}>
@@ -238,9 +238,7 @@ function StoreResult({
           label={store.complete ? "Add all to cart" : `Add the ${store.have.length} available to cart`}
         />
         {store.latitude !== null && store.longitude !== null && (
-          <a href={directionsUrl(store.latitude, store.longitude)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-gray-300 text-sm font-bold text-gray-800 hover:border-brand-600">
-            <Navigation className="h-4 w-4" aria-hidden /> Directions
-          </a>
+          <Directions destination={{ lat: store.latitude, lng: store.longitude, label: store.name }} buttonLabel="Directions" buttonVariant="secondary" fullScreenOnOpen />
         )}
       </div>
     </Card>

@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BadgeCheck, Mail, MapPin, Navigation, Phone } from "lucide-react";
+import { BadgeCheck, Mail, MapPin, Phone } from "lucide-react";
 import Form from "next/form";
 import { Search } from "lucide-react";
 import { getApprovedSupermarket, availabilityOf } from "@/lib/supermarkets";
 import { categoryFilterIds, listCategories } from "@/lib/catalog";
 import { ProductBrowser, parseBrowse, type BrowseParams } from "@/components/product-browser";
-import { directionsUrl } from "@/lib/geo";
+import { Directions } from "@/components/map/directions";
 import { formatNigerianPhone } from "@/lib/phone";
 import { DAY_NAMES, formatClock, lagosClock } from "@/lib/time";
 import { StoreLogo } from "@/components/store-logo";
 import { ServiceBadge, StoreStateBadge } from "@/components/store-status";
-import { Card, Notice, Page, SectionTitle, buttonClass, cx } from "@/components/ui";
+import { Card, Notice, Page, SectionTitle, cx } from "@/components/ui";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<BrowseParams> };
 
@@ -63,7 +63,7 @@ export default async function StorePage({ params, searchParams }: Props) {
 
       {store.description && <p className="max-w-3xl text-sm text-gray-700">{store.description}</p>}
 
-      <div className="grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
         <aside className="space-y-5 lg:sticky lg:top-40">
           <Card>
             <SectionTitle>Right now</SectionTitle>
@@ -108,14 +108,9 @@ export default async function StorePage({ params, searchParams }: Props) {
               </li>
             </ul>
             {store.latitude !== null && store.longitude !== null && (
-              <a
-                href={directionsUrl(store.latitude, store.longitude)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={cx(buttonClass("primary"), "mt-4 w-full")}
-              >
-                <Navigation className="h-4 w-4" aria-hidden /> Get directions
-              </a>
+              <div className="mt-4">
+                <Directions destination={{ lat: store.latitude, lng: store.longitude, label: store.name }} />
+              </div>
             )}
           </Card>
 

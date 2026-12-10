@@ -2,10 +2,10 @@ import { RiderPhoto } from "@/components/rider-photo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Banknote, MapPin, Navigation, Phone, ReceiptText } from "lucide-react";
+import { ArrowLeft, Banknote, MapPin, Phone, ReceiptText } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { directionsUrl } from "@/lib/geo";
+import { Directions } from "@/components/map/directions";
 import { formatNaira } from "@/lib/money";
 import { formatNigerianPhone } from "@/lib/phone";
 import { canTransition, statusHelp } from "@/lib/order-rules";
@@ -205,9 +205,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                   : "Pay at the store when you collect"}
           </p>
           {!isDelivery && s.latitude !== null && s.longitude !== null && (
-            <a href={directionsUrl(s.latitude, s.longitude)} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "sm")}>
-              <Navigation className="h-4 w-4" aria-hidden /> Directions
-            </a>
+            <Directions destination={{ lat: s.latitude, lng: s.longitude, label: s.name }} buttonLabel="Directions to the store" buttonVariant="secondary" fullScreenOnOpen />
           )}
           {order.customerNote && <p className="rounded-xl bg-gray-50 p-2 text-sm text-gray-700">Your note: {order.customerNote}</p>}
         </Card>

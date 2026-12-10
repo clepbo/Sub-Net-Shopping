@@ -61,8 +61,8 @@ export async function DashboardShell({ user, navRole, children }: { user: Curren
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 bg-brand-800 text-white shadow-md">
-          <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
+        <header className="pt-safe sticky top-0 z-40 bg-brand-800 text-white shadow-md">
+          <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-2.5 lg:py-3">
             <Link href="/" className="flex items-center gap-2 lg:hidden">
               <LogoMark className="h-8 w-8" />
               <span className="leading-tight">
@@ -78,7 +78,7 @@ export async function DashboardShell({ user, navRole, children }: { user: Curren
             {bell}
           </div>
         </header>
-        <main className="mx-auto w-full max-w-5xl flex-1 pb-24 lg:pb-10">{children}</main>
+        <main className="mx-auto w-full max-w-5xl flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-10">{children}</main>
       </div>
       <BottomNav role={role} />
     </div>
